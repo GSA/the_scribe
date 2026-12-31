@@ -37,6 +37,7 @@ scribe ledger show --limit 20
 - **Private files.** Profiles and the ledger must be owner-only regular files; symlinks are refused.
 
 Details: [profiles and ledger](docs/profiles-and-audit-ledger.md) and [architecture](docs/design/architecture.md).
+Connectors: [Confluence writer](docs/confluence-writer.md).
 
 ## Public repository
 

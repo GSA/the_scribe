@@ -37,3 +37,5 @@ symlink refusal, public-repository hygiene), not code or configuration.
 5. Keep write credentials in separate owner-only files.
 
 See [profiles, gate and ledger](../profiles-and-audit-ledger.md) for formats.
+
+- [Confluence writer](../confluence-writer.md): `src/scribe/confluence/`.

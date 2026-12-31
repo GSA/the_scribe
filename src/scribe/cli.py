@@ -65,6 +65,10 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
+
+    from scribe.confluence import cli as confluence_cli  # deferred: the connector imports this module
+
+    confluence_cli.register(sub)
     return parser
 
 
@@ -106,6 +110,10 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return _command_profiles_validate(args, environ)
         if args.command == "check":
             return _command_check(args, environ)
+        if args.command == "confluence":
+            from scribe.confluence import cli as confluence_cli
+
+            return confluence_cli.run_command(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)
