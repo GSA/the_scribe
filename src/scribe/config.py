@@ -13,8 +13,10 @@ from scribe.constants import (
     ENV_ACTOR,
     ENV_CONFIG_DIR,
     ENV_CONFLUENCE_CREDENTIALS,
+    ENV_GOOGLE_CREDENTIALS,
     ENV_PROFILES_CONFIG,
     ENV_STATE_DIR,
+    GOOGLE_CREDENTIALS_FILENAME,
     LEDGER_FILENAME,
     PROFILES_FILENAME,
 )
@@ -60,6 +62,16 @@ def confluence_credentials_path(explicit: Path | str | None = None, environ: Map
     if from_env:
         return Path(from_env).expanduser()
     return config_dir(env) / CONFLUENCE_CREDENTIALS_FILENAME
+
+
+def google_credentials_path(explicit: Path | str | None = None, environ: Mapping[str, str] | None = None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    env = _env(environ)
+    from_env = env.get(ENV_GOOGLE_CREDENTIALS, "").strip()
+    if from_env:
+        return Path(from_env).expanduser()
+    return config_dir(env) / GOOGLE_CREDENTIALS_FILENAME
 
 
 def ledger_path(environ: Mapping[str, str] | None = None) -> Path:

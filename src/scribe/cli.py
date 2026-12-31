@@ -24,6 +24,7 @@ from scribe.constants import (
     MODE_APPLY,
     MODE_DRY_RUN,
 )
+from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
 from scribe.ledger import Ledger
 from scribe.policy import Policy
@@ -69,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     from scribe.confluence import cli as confluence_cli  # deferred: the connector imports this module
 
     confluence_cli.register(sub)
+    register_email(sub)
     return parser
 
 
@@ -114,6 +116,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             from scribe.confluence import cli as confluence_cli
 
             return confluence_cli.run_command(args, environ)
+        if args.command == "email":
+            return run_email(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)
