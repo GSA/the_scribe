@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "the-scribe"
+version = "0.1.0"
+description = "Safe write-side gateway for Jira, Confluence, email and Gmail cleanup: dry-run-first, allowlisted, audited (scribe.action/v1)."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "CC0-1.0"
+license-files = ["LICENSE.md"]
+dependencies = []
+
+[project.scripts]
+scribe = "scribe.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
