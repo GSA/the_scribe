@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import email.utils
+import itertools
 import json
 import urllib.parse
 
@@ -134,3 +135,20 @@ class GmailClientTests(TempDirTestCase):
         with self.assertRaises(GoogleApiError) as caught:
             list(client.iter_messages("label:demo", max_pages=1))
         self.assertEqual(caught.exception.reason, "pagination-limit")
+
+
+class GmailClientCleanupSearchTests(TempDirTestCase):
+    """The_scribe#z4mx: the shared client sends the cleanup exclusion terms verbatim and can stop paginating early."""
+
+    def test_exclusion_terms_are_sent_verbatim_and_a_bounded_read_stops_after_one_page(self) -> None:
+        client, transport = make_client(
+            json_response(200, {"messages": [{"id": "a"}, {"id": "b"}], "nextPageToken": "p2"}),
+            json_response(200, {"messages": [{"id": "c"}]}),
+        )
+        query = 'from:news@example.org older_than:30d -label:Cleaned -label:"Keep Forever"'
+        ids = [m["id"] for m in itertools.islice(client.iter_messages(query, max_results=2), 2)]
+        self.assertEqual(ids, ["a", "b"])
+        requests = transport.api_requests()
+        self.assertEqual(len(requests), 1)  # never fetched the second page
+        sent = urllib.parse.parse_qs(urllib.parse.urlsplit(requests[0].url).query)
+        self.assertEqual(sent["q"], [query])
