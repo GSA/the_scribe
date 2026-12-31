@@ -70,3 +70,16 @@ METADATA_FORBIDDEN_WORDS = frozenset(
 )
 # A forbidden word is allowed when the key names a digest or size of it (e.g. `body_sha256`, `content_length`).
 METADATA_DERIVED_SUFFIXES = frozenset({"sha256", "digest", "hash", "length", "len", "size", "bytes", "count"})
+
+# Gmail cleanup engine (the_scribe#4mv2).
+GMAIL_RULES_SCHEMA = "scribe.gmail-rules/v1"
+ENV_GMAIL_RULES = "SCRIBE_GMAIL_RULES"
+GMAIL_RULES_FILENAME = "gmail-cleanup-rules.json"
+GMAIL_ACTIONS = ("archive", "label", "mark-read", "trash")  # no permanent delete in the MVP
+GMAIL_MAX_BATCH_DEFAULT = 100
+GMAIL_MAX_BATCH_CEILING = 500
+GMAIL_MIN_AGE_CEILING_DAYS = 3650
+GMAIL_QUERY_MAX = 512
+GMAIL_UNDO_CHUNK = METADATA_MAX_ITEMS  # message IDs per ledger record, bounded by the ledger's item limit
+# Always excluded from cleanup, in addition to the profile's `gmail.protected_labels` (system labels: name casefold).
+GMAIL_BUILTIN_PROTECTED = frozenset({"starred", "important", "draft", "sent"})
