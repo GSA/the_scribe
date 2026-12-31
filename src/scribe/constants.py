@@ -70,3 +70,23 @@ METADATA_FORBIDDEN_WORDS = frozenset(
 )
 # A forbidden word is allowed when the key names a digest or size of it (e.g. `body_sha256`, `content_length`).
 METADATA_DERIVED_SUFFIXES = frozenset({"sha256", "digest", "hash", "length", "len", "size", "bytes", "count"})
+
+# Google write access (Gmail REST). Credentials are a separate 0600 file, never the Collector's read-only token.
+GOOGLE_CREDENTIALS_SCHEMA = "scribe.google-credentials/v1"
+ENV_GOOGLE_CREDENTIALS = "SCRIBE_GOOGLE_CREDENTIALS"
+GOOGLE_CREDENTIALS_FILENAME = "google-write.local.json"
+GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
+GMAIL_API_BASE = "https://gmail.googleapis.com"
+GOOGLE_ALLOWED_HOSTS = frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"})
+GMAIL_SCOPE_COMPOSE = "https://www.googleapis.com/auth/gmail.compose"
+GMAIL_SCOPE_SEND = "https://www.googleapis.com/auth/gmail.send"
+GMAIL_SCOPE_MODIFY = "https://www.googleapis.com/auth/gmail.modify"
+GMAIL_SCOPE_LABELS = "https://www.googleapis.com/auth/gmail.labels"
+GMAIL_SCOPE_FULL = "https://mail.google.com/"
+GOOGLE_WRITE_SCOPES = frozenset(
+    {GMAIL_SCOPE_COMPOSE, GMAIL_SCOPE_SEND, GMAIL_SCOPE_MODIFY, GMAIL_SCOPE_LABELS, GMAIL_SCOPE_FULL}
+)
+GOOGLE_HTTP_TIMEOUT_SECONDS = 30
+GOOGLE_MAX_ATTEMPTS = 3
+GOOGLE_RETRY_AFTER_MAX_SECONDS = 30
+GOOGLE_TOKEN_EXPIRY_SKEW_SECONDS = 60
