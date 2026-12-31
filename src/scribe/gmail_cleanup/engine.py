@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from scribe.constants import GMAIL_BUILTIN_PROTECTED, GMAIL_CONNECTOR, GMAIL_UNDO_CHUNK, MODE_DRY_RUN
-from scribe.errors import ConfigError
+from scribe.errors import ConfigError, PolicyRefusal
 from scribe.gate import ActionOutcome, GateReport, PlannedAction, run_gate
 from scribe.gmail_cleanup.client import GmailClient, GmailLabel, MessageInfo
 from scribe.gmail_cleanup.rules import Rule, rules_digest
@@ -71,6 +71,8 @@ def effective_query(rule: Rule, protected_names: Sequence[str]) -> str:
     parts = [rule.query, f"older_than:{rule.min_age_days}d"]
     if _SEARCH_SCOPE[rule.action]:
         parts.append(_SEARCH_SCOPE[rule.action])
+    if rule.action == "label" and rule.label:  # finished mail must not crowd out the rest of a capped run
+        parts.append(f"-label:{_label_term(rule.label)}")
     parts += ["-is:starred", "-is:important"]
     parts += [f"-label:{_label_term(name)}" for name in sorted(protected_names) if name]
     return " ".join(parts)
@@ -112,7 +114,11 @@ def _summarize(domains: Counter[str]) -> dict[str, int]:
 def build_plan(rules: Sequence[Rule], *, client: GmailClient, policy: Policy) -> GmailPlan:
     """Read-only: check scope, search, filter and group matches into gate actions. No label changes happen here."""
     for rule in rules:  # fail closed before any network call
-        policy.check_gmail_labels(touched_label_names(rule))
+        names = touched_label_names(rule)
+        policy.check_gmail_labels(names)
+        builtin = sorted(name for name in names if name.casefold() in GMAIL_BUILTIN_PROTECTED)
+        if builtin:
+            raise PolicyRefusal(f"Rule {rule.name!r} would change built-in protected label(s) {builtin}")
     labels = client.list_labels()
     index = _label_index(labels)
     protected = _protected_ids(labels, policy)

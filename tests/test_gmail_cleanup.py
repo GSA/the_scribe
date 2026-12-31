@@ -114,11 +114,17 @@ class CleanupTests(TempDirTestCase):
         for policy, rule in (
             (_policy(("inbox",)), _rule()),
             (_policy(), _rule(action="label", label="Keep-Forever")),
+            (_policy(()), _rule(action="label", label="STARRED")),
+            (_policy(()), _rule(action="label", label="Important")),
         ):
             with self.subTest(rule=rule), self.assertRaises(PolicyRefusal):
                 self.cleanup(_rules(rule), apply=True, policy=policy)
         self.assertEqual(self.client.queries, [])
         self.assertEqual(self.client.modifications, [])
+
+    def test_label_rules_search_past_already_labeled_mail(self) -> None:
+        self.cleanup(_rules(_rule(action="label", label="Cleaned")))
+        self.assertIn("-label:Cleaned", self.client.queries[0])
 
     def test_first_matching_rule_claims_a_message(self) -> None:
         client = FakeGmailClient({"m1": ({"INBOX", "UNREAD"}, "example.org")}, lambda q: ["m1"])
