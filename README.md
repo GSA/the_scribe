@@ -36,7 +36,8 @@ scribe ledger show --limit 20
   digests and undo handles, never bodies or secrets.
 - **Private files.** Profiles and the ledger must be owner-only regular files; symlinks are refused.
 
-Gmail cleanup: [docs/gmail-cleanup.md](docs/gmail-cleanup.md).
+Connectors: [email writer](docs/email-writer.md), [Gmail cleanup](docs/gmail-cleanup.md).
+
 Details: [profiles and ledger](docs/profiles-and-audit-ledger.md) and [architecture](docs/design/architecture.md).
 
 ## Public repository

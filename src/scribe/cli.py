@@ -24,6 +24,7 @@ from scribe.constants import (
     MODE_APPLY,
     MODE_DRY_RUN,
 )
+from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
 from scribe.gmail_cleanup import cli as gmail_cli
 from scribe.ledger import Ledger
@@ -67,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
     gmail_cli.add_parser(sub, _add_profile_arguments, add_gate_arguments)
+    register_email(sub)
     return parser
 
 
@@ -110,6 +112,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return gmail_cli.dispatch(args, environ, _emit)
         if args.command == "check":
             return _command_check(args, environ)
+        if args.command == "email":
+            return run_email(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)
