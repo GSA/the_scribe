@@ -26,6 +26,8 @@ from scribe.constants import (
 )
 from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
+from scribe.jira_cli import JIRA_COMMAND, run_jira
+from scribe.jira_cli import register as register_jira
 from scribe.ledger import Ledger
 from scribe.policy import Policy
 from scribe.profiles import load_profiles
@@ -70,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     from scribe.confluence import cli as confluence_cli  # deferred: the connector imports this module
 
     confluence_cli.register(sub)
+    register_jira(sub, add_gate_arguments)
     register_email(sub)
     return parser
 
@@ -116,6 +119,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             from scribe.confluence import cli as confluence_cli
 
             return confluence_cli.run_command(args, environ)
+        if args.command == JIRA_COMMAND:
+            return run_jira(args, environ)
         if args.command == "email":
             return run_email(args, environ)
         return _command_ledger_show(args, environ)
