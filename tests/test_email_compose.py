@@ -17,6 +17,8 @@ class CuiMarkingTests(unittest.TestCase):
             "Controlled Unclassified Information",
             "FOR OFFICIAL USE ONLY",
             "FOUO",
+            "SBU",
+            "[SBU] notes",
             "Sensitive but unclassified",
             "C\u200bUI//SP-EXPT",  # zero-width character inside
             "\uff23\uff35\uff29",  # fullwidth letters

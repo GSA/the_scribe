@@ -158,6 +158,11 @@ class EmailCommandTests(TempDirTestCase):
         (record,) = self.ledger()
         self.assertEqual((record["status"], record["error"]), ("failed", {"type": "GoogleApiError"}))
 
+    def test_policy_refusal_wins_over_missing_credentials(self) -> None:
+        self.creds.unlink()
+        code, _, _ = self.invoke("send", *self.args("--apply", to="a@other.example.com"))
+        self.assertEqual(code, 3)
+
     def test_missing_credentials_fail_only_when_applying(self) -> None:
         self.creds.unlink()
         code, _, _ = self.invoke("draft", *self.args())

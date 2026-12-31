@@ -33,7 +33,7 @@ from scribe.constants import (
     STATUS_REFUSED,
 )
 from scribe.email_compose import MessageSpec, build_mime, cui_markings
-from scribe.errors import GateError
+from scribe.errors import GateError, PolicyRefusal
 from scribe.gate import ActionOutcome, ActionResult, GateReport, PlannedAction, run_gate
 from scribe.gmail_client import GmailClient, base64url_message
 from scribe.google_http import Transport, UrllibTransport
@@ -135,9 +135,14 @@ def run_email(args: argparse.Namespace, environ: Mapping[str, str] | None) -> in
 
     client: GmailClient | None = None
     if apply:
-        transport = default_transport()
-        credentials = load_google_credentials(google_credentials_path(args.credentials, env))
-        client = GmailClient(AccessTokenProvider(credentials, transport), transport)
+        try:
+            policy.check(EMAIL_CONNECTOR, spec.recipients)
+        except PolicyRefusal:
+            pass  # run_gate reports the refusal (exit 3) without needing credentials
+        else:
+            transport = default_transport()
+            credentials = load_google_credentials(google_credentials_path(args.credentials, env))
+            client = GmailClient(AccessTokenProvider(credentials, transport), transport)
 
     raw = base64url_message(mime)
 

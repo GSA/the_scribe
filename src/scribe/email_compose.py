@@ -18,7 +18,7 @@ _MARKINGS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("cui", re.compile(r"\bcui\b")),
     ("controlled-unclassified-information", re.compile(r"\bcontrolled\s+unclassified\s+information\b")),
     ("fouo", re.compile(r"\bfouo\b|\bfor\s+official\s+use\s+only\b")),
-    ("sbu", re.compile(r"\bsensitive\s+but\s+unclassified\b")),
+    ("sbu", re.compile(r"\bsbu\b|\bsensitive\s+but\s+unclassified\b")),
 )
 _FORBIDDEN_HEADER_CHARS = re.compile(r"[\r\n\x00]")
 
