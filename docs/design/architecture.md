@@ -25,6 +25,9 @@ symlink refusal, public-repository hygiene), not code or configuration.
 - `policy.py`: fail-closed target checks run before any network call.
 - `gate.py`: the shared plan/apply wrapper (`PlannedAction`, `run_gate`, `GateReport`).
 - `ledger.py`: append-only `scribe.action/v1` JSONL writer and reader.
+- `google_oauth.py`, `google_http.py`, `gmail_client.py`: Google write-OAuth and the Gmail REST client, shared by
+  email and Gmail cleanup ([details](../google-write-oauth-and-gmail-client.md)).
+- `email_compose.py`, `email_command.py`: the email writer ([details](../email-writer.md)).
 - `cli.py`: argument parsing, shared `--dry-run`/`--apply` flags, `profiles`, `check` and `ledger` commands.
 
 ## Invariants for connectors

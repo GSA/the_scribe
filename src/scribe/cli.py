@@ -24,6 +24,7 @@ from scribe.constants import (
     MODE_APPLY,
     MODE_DRY_RUN,
 )
+from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
 from scribe.ledger import Ledger
 from scribe.policy import Policy
@@ -65,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
+    register_email(sub)
     return parser
 
 
@@ -106,6 +108,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return _command_profiles_validate(args, environ)
         if args.command == "check":
             return _command_check(args, environ)
+        if args.command == "email":
+            return run_email(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)
