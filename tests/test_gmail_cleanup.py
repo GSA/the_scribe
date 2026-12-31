@@ -187,3 +187,67 @@ class CleanupTests(TempDirTestCase):
         out = self.cleanup(_rules(_rule()), apply=True, client=client)
         self.assertEqual(out["actions"], [])
         self.assertTrue(out["ok"])
+
+
+def _label_aware_search(client: FakeGmailClient, order: list[str]):
+    """Newest-first search that honors `-label:Name` terms the way Gmail does (by label name, not by ID)."""
+    ids_by_name = {label.name: label.id for label in client.list_labels()}
+
+    def matches(query: str) -> list[str]:
+        excluded = {ids_by_name[t.removeprefix("-label:")] for t in query.split() if t.startswith("-label:")}
+        return [m for m in order if not excluded & client.labels[m]]
+
+    return matches
+
+
+class CappedLabelRunTests(TempDirTestCase):
+    """The_scribe#z4mx: repeated capped `label` runs must reach older matches, each exactly once, then stop."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.ledger = Ledger(self.base / "state" / "actions.jsonl")
+        self.policy = _policy()
+        self.order = ["m1", "m2", "m3", "m4"]  # newest first, all eligible
+        self.messages = {m: ({"INBOX"}, "example.org") for m in self.order}
+        self.client = FakeGmailClient(self.messages, lambda q: [])
+        self.client.matches = _label_aware_search(self.client, self.order)
+        self.rules = _rules(_rule(action="label", label="Cleaned", max_batch=1))
+
+    def run_once(self, *, apply=True):
+        return run_cleanup(
+            self.rules,
+            client=self.client,
+            policy=self.policy,
+            ledger=self.ledger,
+            actor="synthetic-operator",
+            apply=apply,
+            reviewed_digest=plan_digest(self.rules, self.policy),
+        )
+
+    def test_repeated_capped_runs_label_every_match_once_newest_first_then_do_nothing(self) -> None:
+        for expected in self.order:
+            out = self.run_once()
+            self.assertEqual(out["gmail"]["rules"][0]["matched"], 1)
+            self.assertEqual(self.client.modifications[-1], ([expected], ["Label_3"], []))
+        self.assertEqual(len(self.client.modifications), 4)
+        self.assertTrue(all("Label_3" in labels for labels in self.client.labels.values()))
+        final = self.run_once()
+        self.assertEqual(final["gmail"]["rules"][0]["matched"], 0)
+        self.assertEqual(final["actions"], [])
+        self.assertEqual(len(self.client.modifications), 4)
+
+    def test_dry_run_reports_the_cap_without_labeling_and_stays_on_the_newest_match(self) -> None:
+        for _ in range(2):
+            rule = self.run_once(apply=False)["gmail"]["rules"][0]
+            self.assertEqual((rule["matched"], rule["capped"]), (1, True))
+        self.assertEqual(self.client.modifications, [])
+
+    def test_protected_mail_is_skipped_and_never_labeled_across_runs(self) -> None:
+        self.client.labels["m2"].add("Label_1")  # user-protected, even if a search returns it
+        by_order = _label_aware_search(self.client, self.order)
+        # a search that honors only the destination-label exclusion and leaks protected mail
+        self.client.matches = lambda q: by_order(" ".join(t for t in q.split() if t == "-label:Cleaned"))
+        for _ in range(5):
+            self.run_once()
+        labeled = [i for ids, _, _ in self.client.modifications for i in ids]
+        self.assertEqual(sorted(labeled), ["m1", "m3", "m4"])
