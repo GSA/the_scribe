@@ -26,6 +26,8 @@ from scribe.constants import (
 )
 from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
+from scribe.jira_cli import JIRA_COMMAND, run_jira
+from scribe.jira_cli import register as register_jira
 from scribe.ledger import Ledger
 from scribe.policy import Policy
 from scribe.profiles import load_profiles
@@ -66,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
+    register_jira(sub, add_gate_arguments)
     register_email(sub)
     return parser
 
@@ -108,6 +111,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return _command_profiles_validate(args, environ)
         if args.command == "check":
             return _command_check(args, environ)
+        if args.command == JIRA_COMMAND:
+            return run_jira(args, environ)
         if args.command == "email":
             return run_email(args, environ)
         return _command_ledger_show(args, environ)
