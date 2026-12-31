@@ -22,6 +22,12 @@ class MarkdownTests(unittest.TestCase):
         self.assertNotIn("javascript:", out)
         self.assertIn('<a href="https://example.org/a">ok</a>', out)
 
+    def test_link_destinations_are_not_reformatted_and_output_is_well_formed(self) -> None:
+        out = prepare_body('[a *b*](https://example.org/_path_?x=1&y="2")', "markdown")
+        self.assertIn('href="https://example.org/_path_?x=1&amp;y=&quot;2&quot;"', out)
+        self.assertIn("<em>b</em></a>", out)
+        self.assertNotIn("<em>path</em>", out)
+
     def test_fenced_code_becomes_a_code_macro_and_table_a_table(self) -> None:
         out = markdown_to_storage("```python\nprint('<x>')\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
         self.assertIn('<ac:structured-macro ac:name="code">', out)

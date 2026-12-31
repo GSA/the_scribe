@@ -31,16 +31,26 @@ def _escape(text: str) -> str:
     return html.escape(text, quote=False)
 
 
-def _inline_plain(text: str) -> str:
-    def link(match: re.Match[str]) -> str:
-        label, url = match.group(1), match.group(2)
-        if not _SAFE_URL.match(url):
-            return label
-        return f'<a href="{url.replace(chr(34), "&quot;")}">{label}</a>'
+def _emphasis(escaped: str) -> str:
+    escaped = _BOLD.sub(lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", escaped)
+    return _ITALIC.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", escaped)
 
-    text = _LINK.sub(link, _escape(text))
-    text = _BOLD.sub(lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", text)
-    return _ITALIC.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", text)
+
+def _inline_plain(text: str) -> str:
+    """Format emphasis only inside text and link labels; link destinations are escaped and never reformatted."""
+    out: list[str] = []
+    last = 0
+    for match in _LINK.finditer(text):
+        out.append(_emphasis(_escape(text[last : match.start()])))
+        label, url = match.group(1), match.group(2)
+        if _SAFE_URL.match(url):
+            href = html.escape(url, quote=True)
+            out.append(f'<a href="{href}">{_emphasis(_escape(label))}</a>')
+        else:
+            out.append(_emphasis(_escape(label)))
+        last = match.end()
+    out.append(_emphasis(_escape(text[last:])))
+    return "".join(out)
 
 
 def _inline(text: str) -> str:
@@ -188,7 +198,7 @@ def prepare_body(text: str, fmt: str) -> str:
     """Return validated storage XHTML for `text` in `fmt` ("markdown" or "storage")."""
     if fmt not in CONFLUENCE_FORMATS:
         raise ConfluenceError(f"Unknown body format {fmt!r}; use one of {CONFLUENCE_FORMATS}")
-    storage = markdown_to_storage(text) if fmt == "markdown" else check_storage(text)
+    storage = check_storage(markdown_to_storage(text) if fmt == "markdown" else text)
     if len(storage.encode("utf-8")) > CONFLUENCE_MAX_BODY_BYTES:
         raise ConfluenceError(f"Body exceeds {CONFLUENCE_MAX_BODY_BYTES} bytes")
     if not storage.strip():
