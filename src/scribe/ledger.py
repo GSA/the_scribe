@@ -30,7 +30,6 @@ from scribe.private_fs import check_private_regular, ensure_private_dir
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
 _ID_FIELD_MAX = 512
-LEDGER_PLACEHOLDER = "actions.jsonl"
 
 
 def validate_metadata(value: Any, where: str = "metadata", *, _depth: int = 0) -> None:
@@ -63,14 +62,21 @@ def validate_metadata(value: Any, where: str = "metadata", *, _depth: int = 0) -
     raise LedgerError(f"{where} holds a non-JSON value of type {type(value).__name__}")
 
 
-def _tracked_location(directory: Path) -> bool:
-    """True when `directory` sits in a Git working tree and is not gitignored there (or Git cannot say)."""
-    root = next((parent for parent in (directory, *directory.parents) if (parent / ".git").exists()), None)
+def validate_identifiers(**fields: Any) -> None:
+    """Require each ledger identifier to be a bounded non-empty string (shared with the gate's up-front checks)."""
+    for name, text in fields.items():
+        if not isinstance(text, str) or not text or len(text) > _ID_FIELD_MAX:
+            raise LedgerError(f"Ledger field {name} must be a non-empty string up to {_ID_FIELD_MAX} characters")
+
+
+def _tracked_location(target: Path) -> bool:
+    """True when `target` sits in a Git working tree and is not gitignored there (or Git cannot say)."""
+    root = next((parent for parent in (target.parent, *target.parent.parents) if (parent / ".git").exists()), None)
     if root is None:
         return False
     try:
         ignored = subprocess.run(
-            ["git", "-C", os.fspath(root), "check-ignore", "-q", "--", os.fspath(directory / LEDGER_PLACEHOLDER)],
+            ["git", "-C", os.fspath(root), "check-ignore", "-q", "--", os.fspath(target)],
             capture_output=True,
             check=False,
             timeout=10,
@@ -87,11 +93,11 @@ class Ledger:
         self.path = Path(os.path.abspath(os.fspath(Path(path).expanduser())))
 
     def _prepare(self) -> None:
-        if _tracked_location(self.path.parent):
+        if _tracked_location(self.path):
             raise LedgerError(f"Refusing a ledger inside a Git working tree that does not gitignore it: {self.path}")
         for parent in (self.path.parent, *self.path.parent.parents):
-            if parent.is_symlink() and parent == self.path.parent:
-                raise LedgerError(f"Refusing symlinked ledger directory: {parent}")
+            if parent.is_symlink():
+                raise LedgerError(f"Refusing a ledger path through a symlink: {parent}")
         ensure_private_dir(self.path.parent, error_cls=LedgerError)
 
     def _open_append(self) -> int:
@@ -143,9 +149,7 @@ class Ledger:
             raise LedgerError(f"Unknown connector: {connector!r}")
         if status not in LEDGER_STATUSES:
             raise LedgerError(f"Invalid ledger status: {status!r}")
-        for name, text in (("actor", actor), ("operation", operation), ("target_id", target_id)):
-            if not isinstance(text, str) or not text or len(text) > _ID_FIELD_MAX:
-                raise LedgerError(f"Ledger field {name} must be a non-empty string up to {_ID_FIELD_MAX} characters")
+        validate_identifiers(actor=actor, operation=operation, target_id=target_id)
         for name, meta in (("before", before), ("after", after), ("undo", undo), ("error", error)):
             validate_metadata(meta, name)
         record = {

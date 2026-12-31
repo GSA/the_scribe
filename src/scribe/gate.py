@@ -24,7 +24,7 @@ from scribe.constants import (
     STATUS_SKIPPED,
 )
 from scribe.errors import GateError, LedgerError, PolicyRefusal
-from scribe.ledger import Ledger, validate_metadata
+from scribe.ledger import Ledger, validate_identifiers, validate_metadata
 from scribe.policy import Policy
 
 
@@ -93,12 +93,13 @@ class GateReport:
         }
 
 
-def _validate_plan(actions: Sequence[PlannedAction]) -> None:
+def _validate_plan(actions: Sequence[PlannedAction], actor: str) -> None:
     if not actions:
         raise GateError("Nothing to do: the plan has no actions")
     for action in actions:
         if action.connector not in CONNECTORS:
             raise GateError(f"Unknown connector: {action.connector!r}")
+        validate_identifiers(actor=actor, operation=action.operation, target_id=action.target_id)
         validate_metadata(action.preview, "preview")
         validate_metadata(action.before, "before")
 
@@ -113,7 +114,7 @@ def run_gate(
     actor: str,
 ) -> GateReport:
     """Plan (default) or apply a batch. Out-of-scope targets refuse the entire batch before any execution."""
-    _validate_plan(actions)
+    _validate_plan(actions, actor)
     report = GateReport(mode=MODE_APPLY if apply else MODE_DRY_RUN, batch_id=uuid.uuid4().hex)
 
     refusals: dict[int, str] = {}

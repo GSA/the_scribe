@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -78,8 +79,9 @@ def _command_profiles_validate(args: argparse.Namespace, environ: Mapping[str, s
 
 
 def _command_check(args: argparse.Namespace, environ: Mapping[str, str] | None) -> int:
-    manifest = load_profiles(profiles_path(args.profiles, environ))
-    name = args.profile or (environ or {}).get(ENV_PROFILE) or None
+    env = os.environ if environ is None else environ
+    manifest = load_profiles(profiles_path(args.profiles, env))
+    name = args.profile or env.get(ENV_PROFILE, "").strip() or None
     policy = Policy(manifest.select(name))
     try:
         policy.check(args.connector, args.targets)

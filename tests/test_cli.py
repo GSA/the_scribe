@@ -4,8 +4,10 @@ import argparse
 import contextlib
 import io
 import json
+import os
+import unittest.mock
 
-from support import TempDirTestCase
+from support import TempDirTestCase, profiles_payload
 
 from scribe.cli import add_gate_arguments, mode_from_args, run
 from scribe.ledger import Ledger
@@ -60,3 +62,13 @@ class CliTests(TempDirTestCase):
         code, out, _ = self.invoke("ledger", "show", "--limit", "1")
         self.assertEqual(code, 0)
         self.assertEqual([r["target_id"] for r in json.loads(out)["records"]], ["DEMO-2"])
+
+    def test_scribe_profile_environment_selects_the_profile_for_the_installed_entry_point(self) -> None:
+        payload = profiles_payload(
+            first={"jira": {"allow_projects": ["DEMO"]}}, second={"jira": {"allow_projects": ["SAMPLE"]}}
+        )
+        path = self.write_profiles(payload)
+        with unittest.mock.patch.dict(os.environ, {"SCRIBE_PROFILE": "second"}):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run(["check", "--profiles", str(path), "jira", "SAMPLE-1"]), 0)
+                self.assertEqual(run(["check", "--profiles", str(path), "jira", "DEMO-1"]), 3)

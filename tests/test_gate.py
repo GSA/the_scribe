@@ -90,3 +90,15 @@ class GateTests(TempDirTestCase):
             self.run_gate([], apply=False)
         with self.assertRaises(GateError):
             self.run_gate([PlannedAction(connector="fax", operation="x", target_id="1", preview={})], apply=False)
+
+    def test_invalid_ledger_identifiers_block_every_mutation(self) -> None:
+        for actions, actor in (
+            ([PlannedAction("jira", "", "DEMO-1", {})], "synthetic-operator"),
+            ([_action("DEMO-1"), PlannedAction("jira", "x" * 600, "DEMO-2", {})], "synthetic-operator"),
+            ([_action("DEMO-1")], ""),
+        ):
+            with self.subTest(actor=actor), self.assertRaises(LedgerError):
+                run_gate(
+                    actions, apply=True, policy=self.policy, ledger=self.ledger, executor=self.executor, actor=actor
+                )
+        self.assertEqual(self.calls, [])

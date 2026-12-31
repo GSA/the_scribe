@@ -93,3 +93,16 @@ class LedgerTests(TempDirTestCase):
             _record(Ledger(repo / "state" / "actions.jsonl"))
         (repo / ".gitignore").write_text("state/\n", encoding="utf-8")
         _record(Ledger(repo / "state" / "actions.jsonl"))
+
+    def test_git_check_applies_to_the_actual_ledger_file_and_symlinked_ancestors_are_refused(self) -> None:
+        repo = self.base / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", os.fspath(repo)], check=True)
+        (repo / ".gitignore").write_text("actions.jsonl\n", encoding="utf-8")
+        with self.assertRaises(LedgerError):
+            _record(Ledger(repo / "audit.jsonl"))
+        _record(Ledger(repo / "actions.jsonl"))
+        (self.base / "real" / "state").mkdir(parents=True)
+        os.symlink(self.base / "real", self.base / "linked")
+        with self.assertRaises(LedgerError):
+            _record(Ledger(self.base / "linked" / "state" / "actions.jsonl"))
