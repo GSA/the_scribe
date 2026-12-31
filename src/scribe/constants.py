@@ -15,6 +15,14 @@ EMAIL_CONNECTOR = "email"
 GMAIL_CONNECTOR = "gmail"
 CONNECTORS = (JIRA_CONNECTOR, CONFLUENCE_CONNECTOR, EMAIL_CONNECTOR, GMAIL_CONNECTOR)
 
+# Confluence writer: its own write credentials file (never the Collector's), size caps and preview bounds.
+ENV_CONFLUENCE_CREDENTIALS = "SCRIBE_CONFLUENCE_CREDENTIALS"
+CONFLUENCE_CREDENTIALS_FILENAME = "confluence.credentials.local.json"
+CONFLUENCE_MAX_BODY_BYTES = 1024 * 1024
+CONFLUENCE_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+CONFLUENCE_HTTP_TIMEOUT_SECONDS = 30
+CONFLUENCE_DIFF_MAX_LINES = 60
+
 # Jira writer: credentials, operations and limits.
 ENV_JIRA_CREDENTIALS = "SCRIBE_JIRA_CREDENTIALS"
 JIRA_CREDENTIALS_FILENAME = "jira-credentials.local.json"
@@ -66,6 +74,7 @@ EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_USAGE = 2
 EXIT_REFUSED = 3
+EXIT_CONFLICT = 4  # the target changed since it was read (optimistic lock)
 
 # Ledger and plan metadata hygiene: no bodies, no secrets, bounded strings.
 METADATA_MAX_STRING = 256
@@ -93,6 +102,10 @@ METADATA_FORBIDDEN_WORDS = frozenset(
 )
 # A forbidden word is allowed when the key names a digest or size of it (e.g. `body_sha256`, `content_length`).
 METADATA_DERIVED_SUFFIXES = frozenset({"sha256", "digest", "hash", "length", "len", "size", "bytes", "count"})
+CONFLUENCE_CREDENTIALS_SCHEMA = "scribe.confluence-credentials/v1"
+CONFLUENCE_RESPONSE_MAX_BYTES = 16 * 1024 * 1024
+CONFLUENCE_FORMATS = ("markdown", "storage")
+
 
 # Google write access (Gmail REST). Credentials are a separate 0600 file, never the Collector's read-only token.
 GOOGLE_CREDENTIALS_SCHEMA = "scribe.google-credentials/v1"

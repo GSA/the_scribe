@@ -39,6 +39,7 @@ scribe ledger show --limit 20
 Connectors: [email writer](docs/email-writer.md), [Jira writer](docs/jira-writer.md).
 
 Details: [profiles and ledger](docs/profiles-and-audit-ledger.md) and [architecture](docs/design/architecture.md).
+Connectors: [Confluence writer](docs/confluence-writer.md).
 
 ## Public repository
 

@@ -9,8 +9,10 @@ from pathlib import Path
 
 from scribe.constants import (
     APP_NAME,
+    CONFLUENCE_CREDENTIALS_FILENAME,
     ENV_ACTOR,
     ENV_CONFIG_DIR,
+    ENV_CONFLUENCE_CREDENTIALS,
     ENV_GOOGLE_CREDENTIALS,
     ENV_JIRA_CREDENTIALS,
     ENV_PROFILES_CONFIG,
@@ -52,6 +54,16 @@ def profiles_path(explicit: Path | str | None = None, environ: Mapping[str, str]
     if from_env:
         return Path(from_env).expanduser()
     return config_dir(env) / PROFILES_FILENAME
+
+
+def confluence_credentials_path(explicit: Path | str | None = None, environ: Mapping[str, str] | None = None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    env = _env(environ)
+    from_env = env.get(ENV_CONFLUENCE_CREDENTIALS, "").strip()
+    if from_env:
+        return Path(from_env).expanduser()
+    return config_dir(env) / CONFLUENCE_CREDENTIALS_FILENAME
 
 
 def jira_credentials_path(explicit: Path | str | None = None, environ: Mapping[str, str] | None = None) -> Path:
