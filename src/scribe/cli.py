@@ -26,6 +26,7 @@ from scribe.constants import (
 )
 from scribe.email_command import register_email, run_email
 from scribe.errors import PolicyRefusal, ScribeError
+from scribe.gmail_cleanup import cli as gmail_cli
 from scribe.jira_cli import JIRA_COMMAND, run_jira
 from scribe.jira_cli import register as register_jira
 from scribe.ledger import Ledger
@@ -68,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
+    gmail_cli.add_parser(sub, _add_profile_arguments, add_gate_arguments)
 
     from scribe.confluence import cli as confluence_cli  # deferred: the connector imports this module
 
@@ -113,6 +115,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
     try:
         if args.command == "profiles":
             return _command_profiles_validate(args, environ)
+        if args.command == "gmail":
+            return gmail_cli.dispatch(args, environ, _emit)
         if args.command == "check":
             return _command_check(args, environ)
         if args.command == "confluence":

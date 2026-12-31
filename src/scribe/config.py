@@ -13,10 +13,12 @@ from scribe.constants import (
     ENV_ACTOR,
     ENV_CONFIG_DIR,
     ENV_CONFLUENCE_CREDENTIALS,
+    ENV_GMAIL_RULES,
     ENV_GOOGLE_CREDENTIALS,
     ENV_JIRA_CREDENTIALS,
     ENV_PROFILES_CONFIG,
     ENV_STATE_DIR,
+    GMAIL_RULES_FILENAME,
     GOOGLE_CREDENTIALS_FILENAME,
     JIRA_CREDENTIALS_FILENAME,
     LEDGER_FILENAME,
@@ -99,3 +101,13 @@ def actor_name(environ: Mapping[str, str] | None = None) -> str:
         return getpass.getuser()
     except KeyError, OSError:
         return "unknown"
+
+
+def gmail_rules_path(explicit: Path | str | None = None, environ: Mapping[str, str] | None = None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    env = _env(environ)
+    from_env = env.get(ENV_GMAIL_RULES, "").strip()
+    if from_env:
+        return Path(from_env).expanduser()
+    return config_dir(env) / GMAIL_RULES_FILENAME
