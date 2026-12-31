@@ -15,6 +15,7 @@ from typing import Any
 
 from scribe.config import actor_name, jira_credentials_path, ledger_path, profiles_path
 from scribe.constants import ENV_PROFILE, EXIT_ERROR, EXIT_OK, EXIT_REFUSED, JIRA_TEXT_MAX_CHARS
+from scribe.errors import PolicyRefusal
 from scribe.gate import GateReport, PlannedAction, run_gate
 from scribe.jira_client import JiraClient
 from scribe.jira_credentials import load_jira_credentials
@@ -160,7 +161,9 @@ def run_jira(args: argparse.Namespace, environ: Mapping[str, str] | None) -> int
     actions = args.plan(args)
     manifest = load_profiles(profiles_path(args.profiles, env))
     policy = Policy(manifest.select(args.profile or env.get(ENV_PROFILE, "").strip() or None))
-    executor = JiraExecutor(make_client(args, env)) if apply else _dry_run_only
+    executor = _dry_run_only
+    if apply and _in_scope(policy, actions):
+        executor = JiraExecutor(make_client(args, env))  # credentials are read only once scope has passed
     report = run_gate(
         actions,
         apply=apply,
@@ -173,6 +176,15 @@ def run_jira(args: argparse.Namespace, environ: Mapping[str, str] | None) -> int
     if report.refused:
         return EXIT_REFUSED
     return EXIT_OK if report.ok else EXIT_ERROR
+
+
+def _in_scope(policy: Policy, actions: list[PlannedAction]) -> bool:
+    try:
+        for action in actions:
+            policy.check(action.connector, action.scope or (action.target_id,))
+    except PolicyRefusal:
+        return False
+    return True
 
 
 def _dry_run_only(action: PlannedAction):  # pragma: no cover - the gate never calls it without --apply

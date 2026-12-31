@@ -55,17 +55,17 @@ for loopback tests) and has no userinfo. Redirects are never followed and reques
 
 ## Previews and the ledger
 
-Previews and ledger records hold issue keys, field names, lengths and SHA-256 digests; comment and description text
+Previews and ledger records hold issue keys, field names, lengths and SHA-256 digests (summaries included); comment and description text
 never enters the ledger. A failed call is recorded by exception type only.
 
 ## Retries
 
 - **Comments** are not re-posted when an identical comment already exists on the issue (newest 500 scanned). With
-  `--idempotency-key K` the comment ends with a `scribe-key:K` line and any comment carrying it counts as posted,
-  even when the text changed. `--allow-duplicate` disables the check.
+  `--idempotency-key K` the comment ends with a `scribe-key:K` line and any comment with that exact line counts as posted,
+  even when the text changed. `--allow-duplicate` disables the check, also when a key is given (the line is still added).
 - **Create** with `--idempotency-key K` adds a `scribe-idem-<digest>` label and, before creating, searches the project
   for it; a hit returns the existing issue key. Without a key a retry creates another issue.
-- **Transition** to a status the issue already has is a no-op. **Attach** skips a file whose name and size already
+- **Transition** to a status the issue already has is a no-op, even when the workflow still offers the transition. **Attach** skips a file whose name and size already
   exist on the issue. **Update** is naturally repeatable.
 
 The checks read from Jira and are best effort: two concurrent runs with the same key can still both post.

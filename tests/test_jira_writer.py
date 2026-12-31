@@ -156,6 +156,20 @@ class JiraWriterTests(TempDirTestCase):
         self.gate([plan_comment("DEMO-1", "other run", idempotency_key="run-2")], apply=True)
         self.assertEqual(len(self.fake.comments["DEMO-1"]), 2)
 
+    def test_idempotency_key_is_matched_exactly_not_as_a_substring(self) -> None:
+        self.gate([plan_comment("DEMO-1", "a", idempotency_key="run-10")], apply=True)
+        self.gate([plan_comment("DEMO-1", "b", idempotency_key="run-1")], apply=True)
+        self.assertEqual(len(self.fake.comments["DEMO-1"]), 2)
+
+    def test_allow_duplicate_wins_over_an_idempotency_key(self) -> None:
+        for _ in range(2):
+            self.gate([plan_comment("DEMO-1", "a", idempotency_key="k", allow_duplicate=True)], apply=True)
+        self.assertEqual(len(self.fake.comments["DEMO-1"]), 2)
+
+    def test_comment_limit_includes_the_idempotency_marker(self) -> None:
+        with self.assertRaises(JiraInputError):
+            plan_comment("DEMO-1", "x" * 32767, idempotency_key="k")
+
     def test_empty_or_oversized_comment_is_rejected(self) -> None:
         with self.assertRaises(JiraInputError):
             plan_comment("DEMO-1", "   ")
@@ -201,6 +215,16 @@ class JiraWriterTests(TempDirTestCase):
         report = self.gate([plan_transition("DEMO-1", "in progress")], apply=True)
         self.assertTrue(report.ok)
         self.assertTrue(self.ledger.read()[-1]["after"]["deduplicated"])
+
+    def test_transition_is_a_noop_when_already_at_the_target_even_if_still_offered(self) -> None:
+        self.gate([plan_transition("DEMO-1", "Start")], apply=True)
+        self.gate([plan_transition("DEMO-1", "Start")], apply=True)
+        self.assertEqual([c for c in self.fake.calls if c[0] == "transition_issue"], [("transition_issue", "11")])
+
+    def test_previews_hold_summary_digests_not_text(self) -> None:
+        for action in (plan_create("DEMO", "Task", "Private words"), plan_update("DEMO-1", summary="Private words")):
+            self.assertNotIn("Private words", json.dumps(action.preview))
+            self.assertEqual(action.preview["summary_length"], len("Private words"))
 
     def test_unavailable_or_ambiguous_transition_fails_and_is_audited(self) -> None:
         report = self.gate([plan_transition("DEMO-1", "Archive")], apply=True)
@@ -289,6 +313,11 @@ class JiraCliTests(TempDirTestCase):
         self.assertEqual(code, 1)
         self.assertIn("does not exist", err)
         self.assertFalse((self.base / "state" / "actions.jsonl").exists())
+
+    def test_out_of_scope_apply_is_refused_before_credentials_are_read(self) -> None:
+        profiles = str(self.write_profiles())
+        code, _, _ = self.invoke("jira", "--profiles", profiles, "comment", "OTHER-1", "--body", "x", "--apply")
+        self.assertEqual(code, 3)
 
     def test_body_file_and_attach_dry_run(self) -> None:
         profiles = str(self.write_profiles())

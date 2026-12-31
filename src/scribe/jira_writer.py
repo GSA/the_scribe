@@ -194,8 +194,10 @@ def plan_comment(
     issue = _issue_key(issue)
     text = _text(body, "Comment body")
     key = _idempotency_key(idempotency_key)
-    guard = "key" if key else ("off" if allow_duplicate else "body-match")
+    guard = "off" if allow_duplicate else ("key" if key else "body-match")
     final = text + (f"\n\n{JIRA_IDEMPOTENCY_COMMENT_MARKER}{key}" if key else "")
+    if len(final) > JIRA_TEXT_MAX_CHARS:
+        raise JiraInputError(f"Comment body with its idempotency marker is over {JIRA_TEXT_MAX_CHARS} characters")
     preview: dict[str, Any] = {
         "issue": issue,
         "body_length": len(final),
@@ -238,7 +240,8 @@ def plan_create(
     preview: dict[str, Any] = {
         "project": project,
         "issue_type": issue_type,
-        "summary": summary,
+        "summary_length": len(summary),
+        "summary_sha256": _sha256(summary),
         "fields": sorted(fields),
         "fields_sha256": _sha256(_canonical(fields)),
         "duplicate_guard": "label-search" if key else "off",
@@ -280,7 +283,8 @@ def plan_update(
         "fields_sha256": _sha256(_canonical({"fields": fields, "update": update})),
     }
     if "summary" in fields:
-        preview["summary"] = fields["summary"]
+        preview["summary_length"] = len(fields["summary"])
+        preview["summary_sha256"] = _sha256(fields["summary"])
     if description is not None:
         preview["description_length"] = len(description)
     if label_ops:
@@ -376,7 +380,7 @@ class JiraExecutor:
                 raise JiraResponseError("Unexpected comment list response")
             for comment in comments:
                 text = comment.get("body") if isinstance(comment, dict) else None
-                if isinstance(text, str) and ((marker in text) if marker else (text == payload["body"])):
+                if isinstance(text, str) and ((marker in text.splitlines()) if marker else (text == payload["body"])):
                     return _str_id(comment.get("id"), "comment id")
             scanned += len(comments)
             if (
@@ -441,11 +445,13 @@ class JiraExecutor:
 
     def _transition(self, payload: Mapping[str, Any]) -> ActionOutcome:
         issue, wanted = payload["issue"], payload["to"]
-        match = self._match_transition(self._client.get_transitions(issue), wanted)
         current = self._status_name(issue)
-        if match is None:
-            if current is not None and current.casefold() == wanted.casefold():
+        match = self._match_transition(self._client.get_transitions(issue), wanted)
+        reached = (match.get("to") or {}).get("name") if match else None
+        for status in (wanted, reached):
+            if current is not None and isinstance(status, str) and current.casefold() == status.casefold():
                 return ActionOutcome(after={"issue": issue, "status": current, "deduplicated": True})
+        if match is None:
             raise JiraTransitionError("No available transition matches the request")
         transition_id = _str_id(match.get("id"), "transition id")
         self._client.transition_issue(issue, transition_id, dict(payload["fields"]))
