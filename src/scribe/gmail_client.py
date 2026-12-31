@@ -8,6 +8,7 @@ after a server error, so a flaky response cannot duplicate a message or draft.
 from __future__ import annotations
 
 import base64
+import email.utils
 import json
 import re
 import time
@@ -58,13 +59,20 @@ def _error_reason(response: HttpResponse) -> str:
     return candidate if isinstance(candidate, str) and 0 < len(candidate) < 64 else "http-error"
 
 
-def _retry_after(response: HttpResponse) -> float | None:
+def _retry_after(response: HttpResponse, now: float) -> float | None:
+    """Seconds to wait from a `Retry-After` header (delay-seconds or HTTP-date), clamped; None when absent or bad."""
     for key, value in response.headers.items():
-        if key.lower() == "retry-after":
+        if key.lower() != "retry-after":
+            continue
+        try:
+            seconds = float(value)
+        except ValueError:
             try:
-                return max(0.0, min(float(value), GOOGLE_RETRY_AFTER_MAX_SECONDS))
-            except ValueError:
+                parsed = email.utils.parsedate_to_datetime(value)
+            except TypeError, ValueError:
                 return None
+            seconds = parsed.timestamp() - now
+        return max(0.0, min(seconds, GOOGLE_RETRY_AFTER_MAX_SECONDS)) if seconds == seconds else None
     return None
 
 
@@ -76,11 +84,13 @@ class GmailClient:
         *,
         sleep: Callable[[float], None] | None = None,
         max_attempts: int = GOOGLE_MAX_ATTEMPTS,
+        wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self._tokens = tokens
         self._transport = transport
         self._sleep = sleep or time.sleep
         self._max_attempts = max_attempts
+        self._wall_clock = wall_clock
 
     # -- request core -----------------------------------------------------------------------------------------
 
@@ -118,10 +128,12 @@ class GmailClient:
                 continue
             retryable = response.status == 429 or (response.status >= 500 and idempotent)
             if retryable and attempt < self._max_attempts:
-                delay = _retry_after(response)
+                delay = _retry_after(response, self._wall_clock())
                 self._sleep(delay if delay is not None else min(2.0 ** (attempt - 1), GOOGLE_RETRY_AFTER_MAX_SECONDS))
                 continue
-            raise GoogleApiError(response.status, _error_reason(response), retry_after=_retry_after(response))
+            raise GoogleApiError(
+                response.status, _error_reason(response), retry_after=_retry_after(response, self._wall_clock())
+            )
 
     @staticmethod
     def _decode(response: HttpResponse) -> Any:
@@ -169,6 +181,7 @@ class GmailClient:
             token = page.get("nextPageToken")
             if not token:
                 return
+        raise GoogleApiError(0, "pagination-limit")  # never present a truncated search as complete
 
     def modify_message(
         self, message_id: str, *, add_labels: Sequence[str] = (), remove_labels: Sequence[str] = ()

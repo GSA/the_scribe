@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 import os
+import unittest.mock
 
 from google_fakes import FakeTransport, json_response, token_response
 from support import TempDirTestCase
 
 from scribe.errors import ConfigError
-from scribe.google_http import GoogleApiError, HttpRequest, UrllibTransport
+from scribe.google_http import GoogleApiError, HttpRequest, UrllibTransport, _NoRedirect
 from scribe.google_oauth import (
     GOOGLE_TOKEN_URI,
     AccessTokenProvider,
@@ -128,8 +129,14 @@ class AccessTokenTests(TempDirTestCase):
 
 
 class UrllibTransportTests(TempDirTestCase):
-    def test_refuses_non_https_and_foreign_hosts(self) -> None:
+    def test_refuses_non_https_and_foreign_hosts_before_any_network_access(self) -> None:
         transport = UrllibTransport()
-        for url in ("http://www.googleapis.com/gmail/v1/x", "https://evil.example.org/gmail/v1/x"):
-            with self.assertRaises(GoogleApiError):
+        transport._opener = unittest.mock.Mock(side_effect=AssertionError("network must not be reached"))
+        for url in ("http://gmail.googleapis.com/gmail/v1/x", "https://evil.example.org/gmail/v1/x"):
+            with self.assertRaises(GoogleApiError) as caught:
                 transport(HttpRequest("GET", url, {}, None))
+            self.assertEqual(caught.exception.reason, "refused-url")
+
+    def test_redirects_are_not_followed(self) -> None:
+        handler = _NoRedirect()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://evil.example.org/"))

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import email.utils
 import json
 import urllib.parse
 
@@ -16,11 +17,14 @@ COMPOSE = "https://www.googleapis.com/auth/gmail.compose"
 MODIFY = "https://www.googleapis.com/auth/gmail.modify"
 
 
-def make_client(*responses, scopes=(COMPOSE, MODIFY), sleeps=None):
+def make_client(*responses, scopes=(COMPOSE, MODIFY), sleeps=None, wall_clock=None):
     transport = FakeTransport(token_response(), *responses)
     creds = GoogleCredentials("synthetic-client", "synthetic-secret", "synthetic-refresh", frozenset(scopes))
     client = GmailClient(
-        AccessTokenProvider(creds, transport), transport, sleep=(sleeps if sleeps is not None else []).append
+        AccessTokenProvider(creds, transport),
+        transport,
+        sleep=(sleeps if sleeps is not None else []).append,
+        wall_clock=lambda: 1_000_000.0,
     )
     return client, transport
 
@@ -111,3 +115,22 @@ class GmailClientTests(TempDirTestCase):
         with self.assertRaises(ValueError):
             client.get_message("../labels")
         self.assertEqual(transport.api_requests(), [])
+
+    def test_retry_after_http_date_is_honored_and_clamped(self) -> None:
+        slept: list[float] = []
+        when = email.utils.formatdate(1_000_010.0, usegmt=True)
+        busy = json_response(429, {}, {"Retry-After": when})
+        client, _ = make_client(busy, json_response(200, {"id": "m1"}), sleeps=slept)
+        client.get_message("m1")
+        self.assertEqual(slept, [10.0])
+        far = json_response(429, {}, {"Retry-After": email.utils.formatdate(1_900_000.0, usegmt=True)})
+        client, _ = make_client(far, json_response(200, {"id": "m1"}), sleeps=slept)
+        client.get_message("m1")
+        self.assertEqual(slept[-1], 30)
+
+    def test_search_that_exceeds_the_page_bound_raises_instead_of_silently_truncating(self) -> None:
+        page = json_response(200, {"messages": [{"id": "a"}], "nextPageToken": "more"})
+        client, _ = make_client(page)
+        with self.assertRaises(GoogleApiError) as caught:
+            list(client.iter_messages("label:demo", max_pages=1))
+        self.assertEqual(caught.exception.reason, "pagination-limit")
