@@ -1,0 +1,14 @@
+.kata.local.toml
+/AGENTS.override.md
+.local/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.env
+.env.*
+config/*.local.json
+/.roborev/
+*:Zone.Identifier
