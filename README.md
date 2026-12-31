@@ -36,6 +36,7 @@ scribe ledger show --limit 20
   digests and undo handles, never bodies or secrets.
 - **Private files.** Profiles and the ledger must be owner-only regular files; symlinks are refused.
 
+Jira writer: [docs/jira-writer.md](docs/jira-writer.md).
 Details: [profiles and ledger](docs/profiles-and-audit-ledger.md) and [architecture](docs/design/architecture.md).
 
 ## Public repository

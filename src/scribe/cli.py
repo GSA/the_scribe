@@ -25,6 +25,8 @@ from scribe.constants import (
     MODE_DRY_RUN,
 )
 from scribe.errors import PolicyRefusal, ScribeError
+from scribe.jira_cli import JIRA_COMMAND, run_jira
+from scribe.jira_cli import register as register_jira
 from scribe.ledger import Ledger
 from scribe.policy import Policy
 from scribe.profiles import load_profiles
@@ -65,6 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
     show = ledger_sub.add_parser("show", help="print recent ledger records")
     show.add_argument("--limit", type=int, default=20, help="newest records to print (default 20)")
+    register_jira(sub, add_gate_arguments)
     return parser
 
 
@@ -106,6 +109,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return _command_profiles_validate(args, environ)
         if args.command == "check":
             return _command_check(args, environ)
+        if args.command == JIRA_COMMAND:
+            return run_jira(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)

@@ -36,4 +36,5 @@ symlink refusal, public-repository hygiene), not code or configuration.
 4. Put only identifiers, versions, counts and digests in previews and ledger metadata.
 5. Keep write credentials in separate owner-only files.
 
+Connectors: [Jira writer](../jira-writer.md).
 See [profiles, gate and ledger](../profiles-and-audit-ledger.md) for formats.

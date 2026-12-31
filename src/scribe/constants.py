@@ -15,6 +15,29 @@ EMAIL_CONNECTOR = "email"
 GMAIL_CONNECTOR = "gmail"
 CONNECTORS = (JIRA_CONNECTOR, CONFLUENCE_CONNECTOR, EMAIL_CONNECTOR, GMAIL_CONNECTOR)
 
+# Jira writer: credentials, operations and limits.
+ENV_JIRA_CREDENTIALS = "SCRIBE_JIRA_CREDENTIALS"
+JIRA_CREDENTIALS_FILENAME = "jira-credentials.local.json"
+JIRA_CREDENTIALS_SCHEMA = "scribe.jira-credentials/v1"
+JIRA_DEFAULT_API_PREFIX = "/rest/api/2"
+JIRA_HTTP_TIMEOUT_SECONDS = 30
+JIRA_RESPONSE_MAX_BYTES = 8 * 1024 * 1024
+JIRA_SUMMARY_MAX_CHARS = 255
+JIRA_TEXT_MAX_CHARS = 32767
+JIRA_INPUT_FILE_MAX_BYTES = 1024 * 1024
+JIRA_FILENAME_MAX_CHARS = 200
+JIRA_IDEMPOTENCY_KEY_MAX = 128
+JIRA_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024
+JIRA_COMMENT_SCAN_MAX = 500
+JIRA_COMMENT_PAGE_SIZE = 100
+JIRA_OP_COMMENT = "comment.create"
+JIRA_OP_CREATE = "issue.create"
+JIRA_OP_UPDATE = "issue.update"
+JIRA_OP_TRANSITION = "issue.transition"
+JIRA_OP_ATTACH = "attachment.add"
+JIRA_IDEMPOTENCY_COMMENT_MARKER = "scribe-key:"
+JIRA_IDEMPOTENCY_LABEL_PREFIX = "scribe-idem-"
+
 # Ledger statuses. The gate writes `applied` and `failed`; `dry-run` is for callers that opt in to recording a plan.
 STATUS_DRY_RUN = "dry-run"
 STATUS_APPLIED = "applied"
