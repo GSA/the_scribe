@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from scribe.constants import JIRA_HTTP_TIMEOUT_SECONDS, JIRA_RESPONSE_MAX_BYTES
+from scribe.constants import JIRA_DEPLOYMENT_CLOUD, JIRA_HTTP_TIMEOUT_SECONDS, JIRA_RESPONSE_MAX_BYTES
 from scribe.errors import ScribeError
 from scribe.jira_credentials import JiraCredentials
 
@@ -77,6 +77,7 @@ class JiraClient:
         body: bytes | None = None,
         content_type: str | None = None,
         extra_headers: Mapping[str, str] | None = None,
+        raw_limit: int | None = None,
     ) -> Any:
         creds = self._credentials
         url = f"{creds.base_url}{creds.api_prefix}{path}"
@@ -89,14 +90,16 @@ class JiraClient:
         request = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with self._opener.open(request, timeout=JIRA_HTTP_TIMEOUT_SECONDS) as response:
-                raw = response.read(JIRA_RESPONSE_MAX_BYTES + 1)
+                raw = response.read((raw_limit or JIRA_RESPONSE_MAX_BYTES) + 1)
         except urllib.error.HTTPError as exc:
             exc.close()
             raise JiraHTTPError(exc.code) from None
         except (urllib.error.URLError, OSError) as exc:
             raise JiraConnectionError(type(exc).__name__) from None
-        if len(raw) > JIRA_RESPONSE_MAX_BYTES:
+        if len(raw) > (raw_limit or JIRA_RESPONSE_MAX_BYTES):
             raise JiraResponseError("Jira response is too large")
+        if raw_limit:
+            return raw
         if not raw.strip():
             return None
         try:
@@ -119,7 +122,10 @@ class JiraClient:
         return result
 
     def search_issue_keys(self, jql: str, limit: int) -> list[str]:
-        result = self._request("GET", "/search", query={"jql": jql, "fields": "key", "maxResults": limit})
+        # Jira Cloud removed GET /search (CHANGE-2046); its replacement is /search/jql. Server and Data Center only
+        # have /search.
+        path = "/search/jql" if self._credentials.deployment == JIRA_DEPLOYMENT_CLOUD else "/search"
+        result = self._request("GET", path, query={"jql": jql, "fields": "key", "maxResults": limit})
         issues = result.get("issues") if isinstance(result, dict) else None
         if not isinstance(issues, list):
             raise JiraResponseError("Unexpected search response")
@@ -158,6 +164,13 @@ class JiraClient:
         if fields:
             payload["fields"] = fields
         self._json("POST", f"{self._issue_path(key)}/transitions", payload)
+
+    def download_attachment(self, attachment_id: str, max_bytes: int) -> bytes:
+        """Fetch an attachment's bytes. Redirects are not followed, so a gateway that redirects raises HTTPError."""
+        # Jira Cloud answers with a redirect unless asked not to; redirects are never followed here.
+        query = {"redirect": "false"} if self._credentials.deployment == JIRA_DEPLOYMENT_CLOUD else None
+        path = f"/attachment/content/{quote(attachment_id, safe='')}"
+        return self._request("GET", path, query=query, raw_limit=max_bytes)
 
     def add_attachment(self, key: str, filename: str, data: bytes) -> list[dict[str, Any]]:
         boundary = "scribe-" + secrets.token_hex(16)

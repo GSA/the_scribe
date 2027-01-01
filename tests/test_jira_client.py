@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from support import TempDirTestCase
 
 from scribe.errors import ConfigError
-from scribe.jira_client import JiraClient, JiraConnectionError, JiraHTTPError
+from scribe.jira_client import JiraClient, JiraConnectionError, JiraHTTPError, JiraResponseError
 from scribe.jira_credentials import load_jira_credentials, parse_jira_credentials
 
 
@@ -118,6 +118,31 @@ class ClientTests(TempDirTestCase):
         self.assertEqual(seen["headers"]["x-atlassian-token"], "no-check")
         self.assertIn(b'filename="a.txt"', seen["body"])
         self.assertIn(b"payload", seen["body"])
+
+    def test_search_uses_the_endpoint_for_the_deployment(self) -> None:
+        port = self.server.server_address[1]
+        for deployment, path in (("server", "/search?"), ("cloud", "/search/jql?")):
+            creds = parse_jira_credentials(_payload(base_url=f"http://127.0.0.1:{port}/gw", deployment=deployment))
+            _Handler.seen = []
+            with self.assertRaises(JiraResponseError):  # the fake replies without an issues list
+                JiraClient(creds).search_issue_keys("project = DEMO", 1)
+            self.assertTrue(_Handler.seen[0]["path"].startswith(f"/gw/rest/api/2{path}"), _Handler.seen[0]["path"])
+
+    def test_cloud_attachment_download_asks_for_bytes_not_a_redirect(self) -> None:
+        port = self.server.server_address[1]
+        creds = parse_jira_credentials(_payload(base_url=f"http://127.0.0.1:{port}/gw", deployment="cloud"))
+        JiraClient(creds).download_attachment("9", 1000)
+        self.assertEqual(_Handler.seen[0]["path"], "/gw/rest/api/2/attachment/content/9?redirect=false")
+
+    def test_bad_deployment_is_rejected(self) -> None:
+        with self.assertRaises(ConfigError):
+            parse_jira_credentials(_payload(deployment="mainframe"))
+
+    def test_download_attachment_returns_raw_bytes_capped(self) -> None:
+        self.assertEqual(self.client.download_attachment("9", 1000), b'{"id": "7", "key": "DEMO-7"}')
+        self.assertEqual(_Handler.seen[0]["path"], "/gw/rest/api/2/attachment/content/9")
+        with self.assertRaises(JiraResponseError):
+            self.client.download_attachment("9", 5)
 
     def test_http_errors_carry_status_only_and_redirects_are_not_followed(self) -> None:
         _Handler.status = 403

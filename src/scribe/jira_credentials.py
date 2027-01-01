@@ -11,7 +11,8 @@
 ```
 
 `auth` is `bearer` (`token`) or `basic` (`username`, `password`). `headers` carries gateway headers such as an API
-key. `api_prefix` is optional. The base URL may include a gateway path prefix.
+key. `api_prefix` is optional. The base URL may include a gateway path prefix. `deployment` is optional: `server`
+(Jira Server or Data Center, the default) or `cloud`; it selects the issue search endpoint.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from scribe.constants import JIRA_CREDENTIALS_SCHEMA, JIRA_DEFAULT_API_PREFIX
+from scribe.constants import JIRA_CREDENTIALS_SCHEMA, JIRA_DEFAULT_API_PREFIX, JIRA_DEPLOYMENT_SERVER, JIRA_DEPLOYMENTS
 from scribe.errors import ConfigError
 from scribe.private_fs import read_private_text
 
@@ -42,6 +43,7 @@ class JiraCredentials:
     api_prefix: str = JIRA_DEFAULT_API_PREFIX
     auth_header: str = field(default="", repr=False)
     headers: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+    deployment: str = JIRA_DEPLOYMENT_SERVER
 
 
 def _text(value: Any, where: str) -> str:
@@ -93,10 +95,16 @@ def _headers(raw: Any) -> tuple[tuple[str, str], ...]:
     return tuple(pairs)
 
 
+def _deployment(value: Any) -> str:
+    if value not in JIRA_DEPLOYMENTS:
+        raise ConfigError(f"Jira credentials: deployment must be one of {list(JIRA_DEPLOYMENTS)}")
+    return value
+
+
 def parse_jira_credentials(payload: Any) -> JiraCredentials:
     if not isinstance(payload, dict) or payload.get("schema") != JIRA_CREDENTIALS_SCHEMA:
         raise ConfigError(f"Jira credentials must be a JSON object with schema {JIRA_CREDENTIALS_SCHEMA}")
-    unknown = sorted(set(payload) - {"schema", "base_url", "api_prefix", "auth", "headers"})
+    unknown = sorted(set(payload) - {"schema", "base_url", "api_prefix", "auth", "headers", "deployment"})
     if unknown:
         raise ConfigError(f"Jira credentials have unknown keys: {unknown}")
     return JiraCredentials(
@@ -104,6 +112,7 @@ def parse_jira_credentials(payload: Any) -> JiraCredentials:
         api_prefix=_prefix(payload.get("api_prefix", JIRA_DEFAULT_API_PREFIX)),
         auth_header=_auth_header(payload.get("auth")),
         headers=_headers(payload.get("headers")),
+        deployment=_deployment(payload.get("deployment", JIRA_DEPLOYMENT_SERVER)),
     )
 
 
