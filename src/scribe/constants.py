@@ -125,6 +125,7 @@ GMAIL_MIN_AGE_CEILING_DAYS = 3650
 GMAIL_QUERY_MAX = 512
 GMAIL_UNDO_CHUNK = METADATA_MAX_ITEMS  # message IDs per ledger record, bounded by the ledger's item limit
 # Always excluded from cleanup, in addition to the profile's `gmail.protected_labels` (system labels: name casefold).
+GMAIL_BATCH_MODIFY_MAX = 1000  # Gmail's ceiling for `ids` in one batchModify call
 GMAIL_BUILTIN_PROTECTED = frozenset({"starred", "important", "draft", "sent"})
 
 # Google write access (Gmail REST). Credentials are a separate 0600 file, never the Collector's read-only token.

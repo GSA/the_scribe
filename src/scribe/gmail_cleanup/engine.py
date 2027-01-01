@@ -18,7 +18,7 @@ from typing import Any
 from scribe.constants import GMAIL_BUILTIN_PROTECTED, GMAIL_CONNECTOR, GMAIL_UNDO_CHUNK, MODE_DRY_RUN
 from scribe.errors import ConfigError, PolicyRefusal
 from scribe.gate import ActionOutcome, GateReport, PlannedAction, run_gate
-from scribe.gmail_cleanup.client import GmailClient, GmailLabel, MessageInfo
+from scribe.gmail_cleanup.client import CleanupGmail, GmailLabel, MessageInfo
 from scribe.gmail_cleanup.rules import Rule, rules_digest
 from scribe.ledger import Ledger
 from scribe.policy import Policy
@@ -82,7 +82,7 @@ def _label_index(labels: Sequence[GmailLabel]) -> dict[str, str]:
     return {label.name.casefold(): label.id for label in labels}
 
 
-def _protected_ids(labels: Sequence[GmailLabel], policy: Policy) -> frozenset[str]:
+def protected_label_ids(labels: Sequence[GmailLabel], policy: Policy) -> frozenset[str]:
     wanted = GMAIL_BUILTIN_PROTECTED | policy.profile.gmail_protected_labels
     ids = {label.id for label in labels if label.name.casefold() in wanted or label.id.casefold() in wanted}
     return frozenset(ids | {name.upper() for name in GMAIL_BUILTIN_PROTECTED})
@@ -111,7 +111,7 @@ def _summarize(domains: Counter[str]) -> dict[str, int]:
     return shown
 
 
-def build_plan(rules: Sequence[Rule], *, client: GmailClient, policy: Policy) -> GmailPlan:
+def build_plan(rules: Sequence[Rule], *, client: CleanupGmail, policy: Policy) -> GmailPlan:
     """Read-only: check scope, search, filter and group matches into gate actions. No label changes happen here."""
     for rule in rules:  # fail closed before any network call
         names = touched_label_names(rule)
@@ -121,7 +121,7 @@ def build_plan(rules: Sequence[Rule], *, client: GmailClient, policy: Policy) ->
             raise PolicyRefusal(f"Rule {rule.name!r} would change built-in protected label(s) {builtin}")
     labels = client.list_labels()
     index = _label_index(labels)
-    protected = _protected_ids(labels, policy)
+    protected = protected_label_ids(labels, policy)
     by_folded = {label.name.casefold(): label.name for label in labels}  # search with the label's real spelling
     protected_names = sorted(by_folded.get(name, name) for name in policy.profile.gmail_protected_labels)
     plan = GmailPlan(digest=plan_digest(rules, policy), protected_ids=protected)
@@ -180,7 +180,7 @@ def _reverse(delta: Delta) -> Delta:
     return Delta(add=delta.remove, remove=delta.add)
 
 
-def make_executor(plan: GmailPlan, client: GmailClient):
+def make_executor(plan: GmailPlan, client: CleanupGmail):
     """Executor for the gate: re-check each batch right before modifying it, then record exactly what changed."""
 
     def execute(action: PlannedAction) -> ActionOutcome:
@@ -203,7 +203,7 @@ def make_executor(plan: GmailPlan, client: GmailClient):
 def run_cleanup(
     rules: Sequence[Rule],
     *,
-    client: GmailClient,
+    client: CleanupGmail,
     policy: Policy,
     ledger: Ledger,
     actor: str,
