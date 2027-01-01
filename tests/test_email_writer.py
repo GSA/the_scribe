@@ -194,6 +194,14 @@ class EmailCommandTests(TempDirTestCase):
         self.assertEqual(code, 3)
         self.assertEqual(self.transport.requests, [])
 
+    def test_wildcard_allowlist_does_not_make_outside_domains_cui_domains(self) -> None:
+        self._cui_profile(["example.org"], allow=["*"])
+        code, report, _ = self.invoke("send", *self.args("--apply", to="a@outside.example", subject="CUI weekly"))
+        self.assertEqual(code, 3)
+        self.assertIn("CUI", report["actions"][0]["reason"])
+        self.assertEqual(self.transport.requests, [])
+        self.assertEqual(self.ledger(), [])
+
     def test_cui_domains_are_exact_match_not_subdomains(self) -> None:
         self._cui_profile(["example.org"])
         code, _, _ = self.invoke("send", *self.args("--apply", to="a@content.example.org", subject="CUI weekly"))

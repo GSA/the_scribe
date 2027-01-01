@@ -34,7 +34,7 @@ _SECTIONS: dict[str, dict[str, str]] = {
 def _normalize(kind: str, value: Any, where: str) -> str:
     if not isinstance(value, str) or not value or value != value.strip():
         raise ConfigError(f"{where}: entries must be non-empty strings without surrounding whitespace")
-    if value == ALLOWLIST_WILDCARD and kind != "label":
+    if value == ALLOWLIST_WILDCARD and kind not in ("label", "cui_domain"):
         return value
     if kind == "jira_project":
         if not JIRA_PROJECT_RE.fullmatch(value):
