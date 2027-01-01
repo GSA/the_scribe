@@ -161,12 +161,18 @@ def load_extra_fields(path: str | None) -> dict[str, Any]:
         raise JiraInputError("Extra fields file is not valid JSON") from None
     if not isinstance(data, dict):
         raise JiraInputError("Extra fields file must hold a JSON object of field names to values")
-    for name in data:
-        if not _FIELD_NAME_RE.fullmatch(name):
+    return _checked_extra_fields(data)
+
+
+def _checked_extra_fields(fields: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Reject unusable or reserved names so extra fields cannot override the scope-checked project or issue type."""
+    checked = dict(fields or {})
+    for name in checked:
+        if not isinstance(name, str) or not _FIELD_NAME_RE.fullmatch(name):
             raise JiraInputError(f"Unusable field name in extra fields: {name!r}")
         if name in _RESERVED_FIELDS:
-            raise JiraInputError(f"Set {name!r} with its own option, not the extra fields file")
-    return data
+            raise JiraInputError(f"Set {name!r} with its own option, not the extra fields")
+    return checked
 
 
 def _canonical(value: Any) -> str:
@@ -232,7 +238,7 @@ def plan_create(
         "project": {"key": project},
         "issuetype": {"name": issue_type},
         "summary": summary,
-        **(extra_fields or {}),
+        **_checked_extra_fields(extra_fields),
     }
     if description is not None:
         fields["description"] = _text(description, "Description")
@@ -266,7 +272,7 @@ def plan_update(
     extra_fields: Mapping[str, Any] | None = None,
 ) -> JiraAction:
     issue = _issue_key(issue)
-    fields: dict[str, Any] = dict(extra_fields or {})
+    fields: dict[str, Any] = _checked_extra_fields(extra_fields)
     if summary is not None:
         fields["summary"] = _text(summary, "Summary", limit=JIRA_SUMMARY_MAX_CHARS, single_line=True)
     if description is not None:
@@ -298,7 +304,7 @@ def plan_update(
 def plan_transition(issue: str, to: str, *, extra_fields: Mapping[str, Any] | None = None) -> JiraAction:
     issue = _issue_key(issue)
     to = _text(to, "Transition", limit=128, single_line=True)
-    fields = dict(extra_fields or {})
+    fields = _checked_extra_fields(extra_fields)
     preview: dict[str, Any] = {"issue": issue, "transition": to}
     if fields:
         preview["fields"] = sorted(fields)

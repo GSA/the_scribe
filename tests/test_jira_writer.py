@@ -248,6 +248,17 @@ class JiraWriterTests(TempDirTestCase):
         report = self.gate([plan_transition("DEMO-1", "Finish")], apply=True)
         self.assertEqual(report.actions[0].reason, JiraTransitionError.__name__)
 
+    def test_planners_reject_reserved_extra_fields(self) -> None:
+        reserved = {"project": {"key": "OTHER"}}
+        for plan in (
+            lambda: plan_create("DEMO", "Task", "s", extra_fields=reserved),
+            lambda: plan_create("DEMO", "Task", "s", extra_fields={"issuetype": {"name": "Bug"}}),
+            lambda: plan_update("DEMO-1", extra_fields={"labels": ["x"]}),
+            lambda: plan_transition("DEMO-1", "Done", extra_fields={"summary": "x"}),
+        ):
+            with self.assertRaises(JiraInputError):
+                plan()
+
     # --- attach
     def test_attach_previews_name_size_digest_and_records_attachment_id(self) -> None:
         path = self.base / "report.txt"
