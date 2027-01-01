@@ -17,6 +17,17 @@ class ProfileLoadingTests(TempDirTestCase):
         self.assertEqual(profile.email_allow_recipient_domains, frozenset({"example.org", "example.net"}))
         self.assertEqual(profile.gmail_protected_labels, frozenset({"keep-forever", "inbox"}))
 
+    def test_cui_recipient_domains_are_exact_and_default_empty(self) -> None:
+        self.assertEqual(
+            load_profiles(self.write_profiles()).select("synthetic").email_allow_cui_recipient_domains, frozenset()
+        )
+        for bad in ("*", "*.example.org", "a@example.org"):
+            payload = profiles_payload(synthetic={"email": {"allow_cui_recipient_domains": [bad]}})
+            with self.assertRaises(ConfigError):
+                parse_profiles(payload)
+        ok = parse_profiles(profiles_payload(synthetic={"email": {"allow_cui_recipient_domains": ["Example.org"]}}))
+        self.assertEqual(ok.select("synthetic").email_allow_cui_recipient_domains, frozenset({"example.org"}))
+
     def test_group_readable_profile_file_is_refused(self) -> None:
         with self.assertRaises(ConfigError):
             load_profiles(self.write_profiles(mode=0o640))

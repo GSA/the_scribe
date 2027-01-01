@@ -20,13 +20,22 @@ class CuiMarkingTests(unittest.TestCase):
             "SBU",
             "[SBU] notes",
             "Sensitive but unclassified",
+            "CONTROLLED//SP-PRVCY",
+            "Banner line\nCONTROLLED\nbody",
+            "(CONTROLLED) paragraph",
             "C\u200bUI//SP-EXPT",  # zero-width character inside
             "\uff23\uff35\uff29",  # fullwidth letters
         ):
             self.assertTrue(cui_markings(text), text)
 
     def test_ordinary_text_is_not_marked(self) -> None:
-        for text in ("Hello team, the cuisine plan is attached.", "Discuss the lawsuit schedule", ""):
+        for text in (
+            "Hello team, the cuisine plan is attached.",
+            "Discuss the lawsuit schedule",
+            "",
+            "Keep the controlled vocabulary small.",
+            "Access is controlled by the badge office.",
+        ):
             self.assertEqual(cui_markings(text), [], text)
 
     def test_reports_marking_kinds_not_content(self) -> None:

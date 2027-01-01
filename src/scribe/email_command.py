@@ -2,7 +2,8 @@
 
 `draft` creates a Gmail draft for human review. `send` delivers immediately. Both are dry-run unless `--apply` is
 given, check every recipient (to, cc and bcc) against `email.allow_recipient_domains` before any network call, and
-audit only identifiers, digests and recipient domain counts. A message with CUI markings is never sent.
+audit only identifiers, digests and recipient domain counts. A CUI-marked message is sent only if every
+recipient is at an `email.allow_cui_recipient_domains` domain.
 """
 
 from __future__ import annotations
@@ -89,8 +90,10 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _domain_counts(recipients: tuple[str, ...]) -> dict[str, int]:
-    return dict(sorted(Counter(address.rsplit("@", 1)[-1].lower() for address in recipients).items()))
+def _domain_counts(recipients: tuple[str, ...]) -> list[dict[str, Any]]:
+    """Counts as fixed-key records: domains are data, never ledger metadata keys (a domain can look like content)."""
+    counts = Counter(address.rsplit("@", 1)[-1].lower() for address in recipients)
+    return [{"domain": domain, "count": count} for domain, count in sorted(counts.items())]
 
 
 def _emit(payload: Mapping[str, Any]) -> None:
@@ -115,7 +118,7 @@ def run_email(args: argparse.Namespace, environ: Mapping[str, str] | None) -> in
         scope=spec.recipients,
         preview={
             "recipient_count": len(spec.recipients),
-            "recipient_domain_counts": counts,
+            "recipient_domains": counts,
             "subject_sha256": _digest(spec.subject),
             "body_sha256": _digest(spec.body),
             "body_length": len(spec.body.encode("utf-8")),
@@ -126,8 +129,11 @@ def run_email(args: argparse.Namespace, environ: Mapping[str, str] | None) -> in
     manifest = load_profiles(profiles_path(args.profiles, env))
     policy = Policy(manifest.select(args.profile or env.get(ENV_PROFILE, "").strip() or None))
 
-    if send and markings:
-        reason = f"Refusing to send: CUI markings detected ({', '.join(markings)}); create a draft for review instead"
+    if send and markings and not policy.allows_cui_to(spec.recipients):
+        reason = (
+            f"Refusing to send: CUI markings detected ({', '.join(markings)}) and not every recipient is at an "
+            "email.allow_cui_recipient_domains domain; create a draft for review instead"
+        )
         report = GateReport(mode=MODE_APPLY if apply else MODE_DRY_RUN, batch_id=uuid.uuid4().hex)
         report.actions.append(ActionResult(action, STATUS_REFUSED, reason))
         _emit(report.to_dict())
@@ -150,7 +156,7 @@ def run_email(args: argparse.Namespace, environ: Mapping[str, str] | None) -> in
         assert client is not None
         if send:
             sent = client.send_message(raw)
-            after = {"message_id": sent.get("id"), "thread_id": sent.get("threadId"), "recipient_domain_counts": counts}
+            after = {"message_id": sent.get("id"), "thread_id": sent.get("threadId"), "recipient_domains": counts}
             return ActionOutcome(after=after)
         created = client.create_draft(raw)
         message = created.get("message") or {}
@@ -158,7 +164,7 @@ def run_email(args: argparse.Namespace, environ: Mapping[str, str] | None) -> in
             "draft_id": created.get("id"),
             "message_id": message.get("id"),
             "thread_id": message.get("threadId"),
-            "recipient_domain_counts": counts,
+            "recipient_domains": counts,
         }
         return ActionOutcome(after=after, undo={"delete_draft": created.get("id")})
 
