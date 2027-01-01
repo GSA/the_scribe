@@ -74,6 +74,7 @@ class JiraApi(Protocol):
     def get_transitions(self, key: str) -> list[dict[str, Any]]: ...
     def transition_issue(self, key: str, transition_id: str, fields: dict[str, Any]) -> None: ...
     def add_attachment(self, key: str, filename: str, data: bytes) -> list[dict[str, Any]]: ...
+    def download_attachment(self, attachment_id: str, max_bytes: int) -> bytes: ...
 
 
 def _sha256(data: bytes | str) -> str:
@@ -463,6 +464,14 @@ class JiraExecutor:
         return ActionOutcome(after=after, undo=undo)
 
     # -- attachment
+    def _same_content(self, attachment_id: str, data: bytes) -> bool:
+        """True only when the existing attachment's bytes are verified identical; unverifiable means upload."""
+        try:
+            existing = self._client.download_attachment(attachment_id, JIRA_ATTACHMENT_MAX_BYTES)
+        except JiraError:
+            return False
+        return _sha256(existing) == _sha256(data)
+
     def _attach(self, payload: Mapping[str, Any]) -> ActionOutcome:
         issue, filename = payload["issue"], payload["filename"]
         data = read_regular_file(payload["path"], JIRA_ATTACHMENT_MAX_BYTES)
@@ -471,14 +480,18 @@ class JiraExecutor:
         listed = self._client.get_issue(issue, ("attachment",)).get("fields")
         existing = listed.get("attachment") if isinstance(listed, dict) else None
         for item in existing if isinstance(existing, list) else []:
-            if isinstance(item, dict) and item.get("filename") == filename and item.get("size") == len(data):
-                return ActionOutcome(
-                    after={
-                        "issue": issue,
-                        "attachment_id": _str_id(item.get("id"), "attachment id"),
-                        "deduplicated": True,
-                    }
-                )
+            if not (isinstance(item, dict) and item.get("filename") == filename and item.get("size") == len(data)):
+                continue
+            attachment_id = _str_id(item.get("id"), "attachment id")
+            if self._same_content(attachment_id, data):
+                after = {
+                    "issue": issue,
+                    "attachment_id": attachment_id,
+                    "deduplicated": True,
+                    "skipped": True,
+                    "skip_reason": "identical_attachment_exists",
+                }
+                return ActionOutcome(after=after)
         created = self._client.add_attachment(issue, filename, data)
         if not created or not isinstance(created[0], dict):
             raise JiraResponseError("Jira returned no attachment")

@@ -77,6 +77,7 @@ class JiraClient:
         body: bytes | None = None,
         content_type: str | None = None,
         extra_headers: Mapping[str, str] | None = None,
+        raw_limit: int | None = None,
     ) -> Any:
         creds = self._credentials
         url = f"{creds.base_url}{creds.api_prefix}{path}"
@@ -89,14 +90,16 @@ class JiraClient:
         request = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with self._opener.open(request, timeout=JIRA_HTTP_TIMEOUT_SECONDS) as response:
-                raw = response.read(JIRA_RESPONSE_MAX_BYTES + 1)
+                raw = response.read((raw_limit or JIRA_RESPONSE_MAX_BYTES) + 1)
         except urllib.error.HTTPError as exc:
             exc.close()
             raise JiraHTTPError(exc.code) from None
         except (urllib.error.URLError, OSError) as exc:
             raise JiraConnectionError(type(exc).__name__) from None
-        if len(raw) > JIRA_RESPONSE_MAX_BYTES:
+        if len(raw) > (raw_limit or JIRA_RESPONSE_MAX_BYTES):
             raise JiraResponseError("Jira response is too large")
+        if raw_limit:
+            return raw
         if not raw.strip():
             return None
         try:
@@ -158,6 +161,10 @@ class JiraClient:
         if fields:
             payload["fields"] = fields
         self._json("POST", f"{self._issue_path(key)}/transitions", payload)
+
+    def download_attachment(self, attachment_id: str, max_bytes: int) -> bytes:
+        """Fetch an attachment's bytes. Redirects are not followed, so a gateway that redirects raises HTTPError."""
+        return self._request("GET", f"/attachment/content/{quote(attachment_id, safe='')}", raw_limit=max_bytes)
 
     def add_attachment(self, key: str, filename: str, data: bytes) -> list[dict[str, Any]]:
         boundary = "scribe-" + secrets.token_hex(16)

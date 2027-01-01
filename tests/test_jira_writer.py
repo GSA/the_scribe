@@ -10,7 +10,13 @@ from support import TempDirTestCase, profiles_payload
 
 from scribe.cli import run
 from scribe.gate import run_gate
-from scribe.jira_client import JiraAttachmentChangedError, JiraHTTPError, JiraInputError, JiraTransitionError
+from scribe.jira_client import (
+    JiraAttachmentChangedError,
+    JiraConnectionError,
+    JiraHTTPError,
+    JiraInputError,
+    JiraTransitionError,
+)
 from scribe.jira_writer import (
     JiraExecutor,
     idempotency_label,
@@ -38,6 +44,7 @@ class FakeJira:
         ]
         self.calls: list[tuple[str, Any]] = []
         self.counter = 100
+        self.contents: dict[str, bytes] = {}
 
     def _next(self) -> int:
         self.counter += 1
@@ -81,7 +88,14 @@ class FakeJira:
         self.calls.append(("add_attachment", filename))
         item = {"id": str(self._next()), "filename": filename, "size": len(data)}
         self.issues[key]["attachment"].append(item)
+        self.contents[item["id"]] = data
         return [item]
+
+    def download_attachment(self, attachment_id, max_bytes):
+        self.calls.append(("download_attachment", attachment_id))
+        if attachment_id not in self.contents:
+            raise JiraConnectionError("unreachable")
+        return self.contents[attachment_id]
 
     @property
     def mutations(self) -> list[tuple[str, Any]]:
@@ -243,8 +257,29 @@ class JiraWriterTests(TempDirTestCase):
         self.gate([action], apply=True)
         record = self.ledger.read()[0]
         self.assertEqual(record["after"]["attachment_id"], self.fake.issues["DEMO-1"]["attachment"][0]["id"])
-        self.gate([plan_attach("DEMO-1", str(path))], apply=True)
+        report = self.gate([plan_attach("DEMO-1", str(path))], apply=True)
         self.assertEqual(len(self.fake.issues["DEMO-1"]["attachment"]), 1)
+        after = self.ledger.read()[-1]["after"]
+        self.assertTrue(after["skipped"])
+        self.assertEqual(after["skip_reason"], "identical_attachment_exists")
+        self.assertEqual(report.actions[0].status, "applied")
+
+    def test_attach_uploads_same_name_and_size_with_different_content(self) -> None:
+        path = self.base / "report.txt"
+        path.write_bytes(b"aaaa")
+        self.gate([plan_attach("DEMO-1", str(path))], apply=True)
+        path.write_bytes(b"bbbb")
+        self.gate([plan_attach("DEMO-1", str(path))], apply=True)
+        self.assertEqual(len(self.fake.issues["DEMO-1"]["attachment"]), 2)
+        self.assertNotIn("skipped", self.ledger.read()[-1]["after"])
+
+    def test_attach_uploads_when_the_existing_content_cannot_be_read(self) -> None:
+        path = self.base / "report.txt"
+        path.write_bytes(b"aaaa")
+        self.gate([plan_attach("DEMO-1", str(path))], apply=True)
+        self.fake.contents.clear()
+        self.gate([plan_attach("DEMO-1", str(path))], apply=True)
+        self.assertEqual(len(self.fake.issues["DEMO-1"]["attachment"]), 2)
 
     def test_attach_refuses_a_file_that_changed_after_the_preview(self) -> None:
         path = self.base / "report.txt"

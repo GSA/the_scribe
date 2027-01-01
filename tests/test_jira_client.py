@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from support import TempDirTestCase
 
 from scribe.errors import ConfigError
-from scribe.jira_client import JiraClient, JiraConnectionError, JiraHTTPError
+from scribe.jira_client import JiraClient, JiraConnectionError, JiraHTTPError, JiraResponseError
 from scribe.jira_credentials import load_jira_credentials, parse_jira_credentials
 
 
@@ -118,6 +118,12 @@ class ClientTests(TempDirTestCase):
         self.assertEqual(seen["headers"]["x-atlassian-token"], "no-check")
         self.assertIn(b'filename="a.txt"', seen["body"])
         self.assertIn(b"payload", seen["body"])
+
+    def test_download_attachment_returns_raw_bytes_capped(self) -> None:
+        self.assertEqual(self.client.download_attachment("9", 1000), b'{"id": "7", "key": "DEMO-7"}')
+        self.assertEqual(_Handler.seen[0]["path"], "/gw/rest/api/2/attachment/content/9")
+        with self.assertRaises(JiraResponseError):
+            self.client.download_attachment("9", 5)
 
     def test_http_errors_carry_status_only_and_redirects_are_not_followed(self) -> None:
         _Handler.status = 403
