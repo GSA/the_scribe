@@ -149,3 +149,23 @@ EMAIL_BODY_MAX_BYTES = 1024 * 1024
 EMAIL_SUBJECT_MAX_CHARS = 998
 EMAIL_OP_DRAFT = "draft.create"
 EMAIL_OP_SEND = "message.send"
+
+
+# Credential setup commands (`scribe auth ...`, the_scribe#t5h0).
+AUTH_COMMAND = "auth"
+GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
+GMAIL_PROFILE_URL = f"{GMAIL_API_BASE}/gmail/v1/users/me/profile"
+GOOGLE_LOGIN_DEFAULT_SCOPES = (GMAIL_SCOPE_MODIFY,)  # covers drafts, send, labels and cleanup
+GOOGLE_LOGIN_TIMEOUT_SECONDS = 300
+GOOGLE_SCOPE_ALIASES = {
+    "compose": GMAIL_SCOPE_COMPOSE,
+    "send": GMAIL_SCOPE_SEND,
+    "modify": GMAIL_SCOPE_MODIFY,
+    "labels": GMAIL_SCOPE_LABELS,
+    "full": GMAIL_SCOPE_FULL,
+}
+AUTH_ENV_FILE_MAX_BYTES = 256 * 1024
+AUTH_SECRET_MAX_CHARS = 4096
+# Keys read from an env file named with `--from-env-file`: `<PREFIX>_BASE_URL`, `<PREFIX>_EMAIL`, `<PREFIX>_API_TOKEN`.
+AUTH_ENV_DEFAULT_PREFIX = {JIRA_CONNECTOR: "JIRA", CONFLUENCE_CONNECTOR: "CONFLUENCE"}
+AUTH_ENV_SUFFIXES = {"base_url": "BASE_URL", "email": "EMAIL", "token": "API_TOKEN"}
