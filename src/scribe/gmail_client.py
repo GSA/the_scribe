@@ -18,6 +18,7 @@ from typing import Any
 
 from scribe.constants import (
     GMAIL_API_BASE,
+    GMAIL_BATCH_MODIFY_MAX,
     GMAIL_SCOPE_COMPOSE,
     GMAIL_SCOPE_LABELS,
     GMAIL_SCOPE_MODIFY,
@@ -35,6 +36,7 @@ SCOPES_DRAFT = (GMAIL_SCOPE_COMPOSE, GMAIL_SCOPE_MODIFY)
 SCOPES_SEND = (GMAIL_SCOPE_SEND, GMAIL_SCOPE_COMPOSE, GMAIL_SCOPE_MODIFY)
 SCOPES_MODIFY = (GMAIL_SCOPE_MODIFY,)
 SCOPES_LABELS = (GMAIL_SCOPE_LABELS, GMAIL_SCOPE_MODIFY)
+METADATA_FIELDS = "id,labelIds,internalDate,payload/headers"
 
 
 def base64url_message(message: bytes) -> str:
@@ -169,6 +171,16 @@ class GmailClient:
             idempotent=True,
         )
 
+    def get_message_metadata(self, message_id: str) -> dict[str, Any]:
+        """Label IDs, date and the From header only. The `fields` mask keeps subject, snippet and body off the wire."""
+        return self._call(
+            "GET",
+            f"messages/{_safe_id(message_id, 'message')}",
+            SCOPES_MODIFY,
+            query={"format": "metadata", "metadataHeaders": "From", "fields": METADATA_FIELDS},
+            idempotent=True,
+        )
+
     def iter_messages(self, query: str, *, max_results: int = 100, max_pages: int = 100) -> Iterator[dict[str, Any]]:
         """Yield `{id, threadId}` stubs for a Gmail search, following `nextPageToken`."""
         token: str | None = None
@@ -191,6 +203,24 @@ class GmailClient:
             f"messages/{_safe_id(message_id, 'message')}/modify",
             SCOPES_MODIFY,
             payload={"addLabelIds": list(add_labels), "removeLabelIds": list(remove_labels)},
+            idempotent=True,
+        )
+
+    def batch_modify_messages(
+        self, message_ids: Sequence[str], *, add_labels: Sequence[str] = (), remove_labels: Sequence[str] = ()
+    ) -> dict[str, Any]:
+        """`users.messages.batchModify`: add and remove label IDs on up to 1000 messages in one call."""
+        if not 0 < len(message_ids) <= GMAIL_BATCH_MODIFY_MAX:
+            raise ValueError(f"batchModify takes 1 to {GMAIL_BATCH_MODIFY_MAX} messages")
+        return self._call(
+            "POST",
+            "messages/batchModify",
+            SCOPES_MODIFY,
+            payload={
+                "ids": [_safe_id(i, "message") for i in message_ids],
+                "addLabelIds": list(add_labels),
+                "removeLabelIds": list(remove_labels),
+            },
             idempotent=True,
         )
 

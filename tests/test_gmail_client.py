@@ -152,3 +152,30 @@ class GmailClientCleanupSearchTests(TempDirTestCase):
         self.assertEqual(len(requests), 1)  # never fetched the second page
         sent = urllib.parse.parse_qs(urllib.parse.urlsplit(requests[0].url).query)
         self.assertEqual(sent["q"], [query])
+
+
+class CleanupSurfaceTests(TempDirTestCase):
+    def test_metadata_fetch_asks_only_for_labels_date_and_from(self) -> None:
+        client, transport = make_client(json_response(200, {"id": "m1", "labelIds": ["INBOX"]}))
+        client.get_message_metadata("m1")
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(transport.api_requests()[0].url).query)
+        self.assertEqual(query["format"], ["metadata"])
+        self.assertEqual(query["metadataHeaders"], ["From"])
+        self.assertNotIn("snippet", query["fields"][0])
+        self.assertNotIn("Subject", str(query))
+
+    def test_batch_modify_posts_ids_and_label_deltas(self) -> None:
+        client, transport = make_client(json_response(204, {}))
+        client.batch_modify_messages(["a", "b"], add_labels=["L1"], remove_labels=["INBOX"])
+        request = transport.api_requests()[0]
+        self.assertTrue(request.url.endswith("/messages/batchModify"))
+        self.assertEqual(
+            json.loads(request.body), {"ids": ["a", "b"], "addLabelIds": ["L1"], "removeLabelIds": ["INBOX"]}
+        )
+
+    def test_batch_modify_rejects_empty_and_oversized_batches(self) -> None:
+        client, transport = make_client()
+        for ids in ([], [f"m{i}" for i in range(1001)]):
+            with self.assertRaises(ValueError):
+                client.batch_modify_messages(ids, add_labels=["L1"])
+        self.assertEqual(transport.api_requests(), [])

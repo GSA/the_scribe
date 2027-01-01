@@ -5,11 +5,10 @@ import io
 import json
 import unittest.mock
 
-from gmail_fakes import FakeGmailClient
+from google_fakes import FakeGmailService
 from support import TempDirTestCase, profiles_payload
 
 from scribe.cli import run
-from scribe.gmail_cleanup import cli as gmail_cli
 from scribe.ledger import Ledger
 
 RULES = {
@@ -21,8 +20,8 @@ RULES = {
 class GmailCliTests(TempDirTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.client = FakeGmailClient({"m1": ({"INBOX"}, "example.org")}, lambda q: ["m1"])
-        patcher = unittest.mock.patch("scribe.gmail_cleanup.cli.client_factory", lambda env: self.client)
+        self.client = FakeGmailService({"m1": ({"INBOX"}, "example.org")}, lambda q: ["m1"])
+        patcher = unittest.mock.patch("scribe.gmail_cleanup.client.default_transport", return_value=self.client)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.profiles = self.write_profiles(
@@ -31,6 +30,23 @@ class GmailCliTests(TempDirTestCase):
         self.rules = self.base / "rules.json"
         self.rules.write_text(json.dumps(RULES), encoding="utf-8")
         self.rules.chmod(0o600)
+        self.credentials = self.base / "google.json"
+        self.write_credentials(["https://www.googleapis.com/auth/gmail.modify"])
+
+    def write_credentials(self, scopes: list[str]) -> None:
+        self.credentials.write_text(
+            json.dumps(
+                {
+                    "schema": "scribe.google-credentials/v1",
+                    "client_id": "synthetic-client",
+                    "client_secret": "synthetic-secret",
+                    "refresh_token": "synthetic-refresh",
+                    "scopes": scopes,
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.credentials.chmod(0o600)
 
     def invoke(self, *argv: str) -> tuple[int, dict]:
         out = io.StringIO()
@@ -41,7 +57,7 @@ class GmailCliTests(TempDirTestCase):
         return code, json.loads(text) if text else {}
 
     def base_args(self, command: str) -> list[str]:
-        return ["gmail", command, "--profiles", str(self.profiles)]
+        return ["gmail", command, "--profiles", str(self.profiles), "--credentials", str(self.credentials)]
 
     def test_cleanup_is_a_dry_run_and_apply_needs_the_reviewed_digest(self) -> None:
         args = [*self.base_args("cleanup"), "--rules", str(self.rules)]
@@ -62,7 +78,7 @@ class GmailCliTests(TempDirTestCase):
         self.assertEqual(self.client.labels["m1"], {"INBOX"})
         self.assertEqual(len(Ledger(self.base / "state" / "actions.jsonl").read()), 2)
 
-    def test_default_build_has_no_live_client_and_fails_without_writing(self) -> None:
-        with unittest.mock.patch("scribe.gmail_cleanup.cli.client_factory", gmail_cli.default_client_factory):
-            code, _ = self.invoke(*self.base_args("cleanup"), "--rules", str(self.rules))
-        self.assertEqual(code, 1)
+    def test_credentials_without_a_modify_scope_stop_before_any_request(self) -> None:
+        self.write_credentials(["https://www.googleapis.com/auth/gmail.compose"])
+        code, _ = self.invoke(*self.base_args("cleanup"), "--rules", str(self.rules))
+        self.assertEqual((code, self.client.requests), (1, []))
