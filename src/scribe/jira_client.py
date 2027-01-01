@@ -121,6 +121,10 @@ class JiraClient:
             raise JiraResponseError("Unexpected issue response")
         return result
 
+    def get_myself(self) -> dict[str, Any]:
+        """The authenticated account (read-only); used by `scribe auth status`."""
+        return self._expect_object(self._request("GET", "/myself"))
+
     def search_issue_keys(self, jql: str, limit: int) -> list[str]:
         # Jira Cloud removed GET /search (CHANGE-2046); its replacement is /search/jql. Server and Data Center only
         # have /search.

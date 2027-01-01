@@ -89,6 +89,11 @@ class AccessTokenProvider:
         self._expires_at = 0.0
         self._granted: frozenset[str] = credentials.scopes
 
+    @property
+    def granted_scopes(self) -> frozenset[str]:
+        """Scopes Google reported on the latest refresh (the file's scopes before the first refresh)."""
+        return self._granted
+
     def invalidate(self) -> None:
         self._token = None
 

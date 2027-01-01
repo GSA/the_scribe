@@ -12,10 +12,13 @@ import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from scribe.auth_cli import register as register_auth
+from scribe.auth_cli import run_auth
 from scribe.config import actor_name, ledger_path, profiles_path
 from scribe.constants import (
     APP_SLUG,
     APP_VERSION,
+    AUTH_COMMAND,
     CONNECTORS,
     ENV_PROFILE,
     EXIT_ERROR,
@@ -76,6 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     confluence_cli.register(sub)
     register_jira(sub, add_gate_arguments)
     register_email(sub)
+    register_auth(sub)
     return parser
 
 
@@ -127,6 +131,8 @@ def run(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None 
             return run_jira(args, environ)
         if args.command == "email":
             return run_email(args, environ)
+        if args.command == AUTH_COMMAND:
+            return run_auth(args, environ)
         return _command_ledger_show(args, environ)
     except ScribeError as exc:
         print(f"{APP_SLUG}: error: {exc}", file=sys.stderr)
