@@ -51,15 +51,14 @@ the `label` action. Unknown keys are rejected. There is no permanent delete.
 
 Each applied batch records the exact message IDs it changed and the inverse label delta (at most 100 IDs per
 record). `scribe gmail undo <run-id>` replays them newest first, skips mail deleted since, leaves alone mail that was starred or given a protected label after the run (the dry run
-counts these as `skipped_protected`), and records each undo so
-repeating it finds nothing left to do. A run that failed part-way is undoable for the batches that applied.
+counts these as `skipped_protected`), and records each undo so repeating it finds nothing left to do. A run that failed part-way is undoable for the batches that applied.
 
 ## Gmail client
 
 The engine uses the shared `scribe.gmail_client.GmailClient` (the email writer's Gmail REST client and Google
 write-OAuth) through a thin adapter, `scribe.gmail_cleanup.client.CleanupGmail`: label listing, search,
 metadata fetch and `batchModify`. Credentials come from `--credentials`, `SCRIBE_GOOGLE_CREDENTIALS` or the default
-Google write credentials file, and must hold `gmail.modify` (or `gmail.labels`); otherwise the command stops before
+Google write credentials file, and must hold `gmail.modify` (or full Gmail access); otherwise the command stops before
 any network call. Message reads request only label IDs, the date and the `From` header (a `fields` mask drops
 subject, snippet and body). Tests run the real client against an in-memory fake transport
 (`tests/google_fakes.py`); nothing here calls a live system.
