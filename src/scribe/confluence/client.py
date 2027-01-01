@@ -155,6 +155,11 @@ class ConfluenceClient:
             self._t.request("GET", f"/rest/api/content/{quote(page_id, safe='')}", params={"expand": _PAGE_EXPAND})
         )
 
+    def current_user(self) -> dict[str, Any]:
+        """The authenticated account (read-only); used by `scribe auth status`."""
+        result = self._t.request("GET", "/rest/api/user/current")
+        return result if isinstance(result, dict) else {}
+
     def find_pages(self, space: str, title: str) -> list[Page]:
         params = {"spaceKey": space, "title": title, "type": "page", "expand": _PAGE_EXPAND}
         results = self._t.request("GET", "/rest/api/content", params=params).get("results", [])

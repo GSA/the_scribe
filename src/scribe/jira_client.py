@@ -118,6 +118,10 @@ class JiraClient:
             raise JiraResponseError("Unexpected issue response")
         return result
 
+    def get_myself(self) -> dict[str, Any]:
+        """The authenticated account (read-only); used by `scribe auth status`."""
+        return self._expect_object(self._request("GET", "/myself"))
+
     def search_issue_keys(self, jql: str, limit: int) -> list[str]:
         result = self._request("GET", "/search", query={"jql": jql, "fields": "key", "maxResults": limit})
         issues = result.get("issues") if isinstance(result, dict) else None
