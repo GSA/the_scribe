@@ -118,6 +118,25 @@ class AuthCliTests(TempDirTestCase):
         self.assertEqual((code, saved["scopes"], stat.S_IMODE(path.stat().st_mode)), (0, [MODIFY], 0o600))
         self.assertNotIn("synthetic-refresh", out)
 
+    def test_file_created_during_login_is_not_replaced_without_confirmation(self) -> None:
+        secrets_file = self.base / "client.json"
+        secrets_file.write_text(json.dumps({"installed": {"client_id": "c", "client_secret": "s"}}))
+        target = self.cfg / "google-write.local.json"
+
+        def racing_browser(url: str) -> bool:
+            self.cfg.mkdir(mode=0o700, exist_ok=True)
+            target.write_text("{}")
+            target.chmod(0o600)
+            return browser(url)
+
+        transport = FakeTransport(json_response(200, {"refresh_token": "synthetic-refresh", "scope": MODIFY}))
+        with self.assertRaises(ConfigError):
+            self.invoke(
+                "login", "google", "--client-secrets-file", str(secrets_file),
+                prompter=FakePrompter(confirm=False), transport=transport, open_browser=racing_browser,
+            )  # fmt: skip
+        self.assertEqual(target.read_text(), "{}")
+
     def test_status_exit_code_reflects_credential_state(self) -> None:
         code, out = self.invoke("status", "jira")
         self.assertEqual(code, 1)

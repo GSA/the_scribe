@@ -116,8 +116,9 @@ def _client_from_file(path: str) -> tuple[str, str]:
     return block["client_id"], block["client_secret"]
 
 
-def _confirmer(args: argparse.Namespace, prompter: Prompter) -> Callable[[Path], bool]:
-    return lambda target: True if args.yes else prompter.confirm(f"{target} exists. Replace it?")
+def _confirmer(args: argparse.Namespace, prompter: Prompter, approved: bool = False) -> Callable[[Path], bool]:
+    """Ask at write time unless `--yes` was given or this file was already approved before a slow step."""
+    return lambda target: True if args.yes or approved else prompter.confirm(f"{target} exists. Replace it?")
 
 
 def _emit(payload: Mapping[str, Any], out: IO[str]) -> None:
@@ -139,8 +140,12 @@ def _login_google(
         client_id = _secret(args.client_id or prompter.ask("OAuth client ID"), "Client ID")
         client_secret = _secret(prompter.ask_secret("OAuth client secret (hidden)"), "Client secret")
     target = google_credentials_path(args.credentials, environ)
-    if target.exists() and not args.yes and not prompter.confirm(f"{target} exists. Replace it after sign-in?"):
-        raise ConfigError(f"Not replacing existing file: {target}")
+    approved = args.yes
+    if target.exists() and not approved:
+        approved = prompter.confirm(f"{target} exists. Replace it after sign-in?")
+        if not approved:
+            raise ConfigError(f"Not replacing existing file: {target}")
+    approved_existing = approved and target.exists()
 
     def print_only(url: str) -> bool:
         print(f"Open this URL to sign in:\n{url}", file=sys.stderr)
@@ -148,7 +153,7 @@ def _login_google(
 
     launcher = open_browser or (print_only if args.no_browser else _open_and_print)
     payload = google_login(client_id, client_secret, scopes, transport or UrllibTransport(), launcher, port=args.port)
-    written = write_credentials_file(target, payload, confirm_replace=lambda _t: True)
+    written = write_credentials_file(target, payload, confirm_replace=_confirmer(args, prompter, approved_existing))
     _emit({"ok": True, "service": "google", "path": str(written), "scopes": payload["scopes"]}, out)
     return EXIT_OK
 

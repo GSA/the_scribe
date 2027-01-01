@@ -10,10 +10,11 @@ import base64
 import hashlib
 import json
 import secrets
+import threading
 import time
 import urllib.parse
 from collections.abc import Callable, Iterable
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from scribe.constants import (
@@ -50,14 +51,16 @@ def pkce_pair() -> tuple[str, str]:
     return verifier, challenge
 
 
-class _CallbackServer(HTTPServer):
+class _CallbackServer(ThreadingHTTPServer):
     allow_reuse_address = False
+    daemon_threads = True
     result: dict[str, str] | None = None
     expected_state = ""
 
 
 class _Callback(BaseHTTPRequestHandler):
     server: _CallbackServer
+    timeout = 5  # seconds a connection may sit idle, so one stalled socket cannot block the real callback
 
     def do_GET(self) -> None:  # noqa: N802
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -122,17 +125,19 @@ def google_login(
             }
         )
     )
+    worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    worker.start()
     try:
         open_browser(url)
         deadline = clock() + timeout
         while server.result is None:
-            remaining = deadline - clock()
-            if remaining <= 0:
+            if deadline - clock() <= 0:
                 raise ConfigError("Timed out waiting for the browser sign-in")
-            server.timeout = min(remaining, 1.0)
-            server.handle_request()
+            time.sleep(0.02)
     finally:
+        server.shutdown()
         server.server_close()
+        worker.join(5)
     result = server.result or {}
     if "error" in result:
         code = result["error"]

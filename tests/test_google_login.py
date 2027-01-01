@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import socket
 import threading
 import urllib.parse
 import urllib.request
@@ -99,6 +100,27 @@ class GoogleLoginTests(TempDirTestCase):
             resolve_scopes([READONLY])
         self.assertEqual(resolve_scopes(["compose", "modify", COMPOSE]), (COMPOSE, MODIFY))
         self.assertEqual(resolve_scopes(None), (MODIFY,))
+
+    def test_idle_connection_does_not_block_the_real_callback(self) -> None:
+        idle: list[socket.socket] = []
+
+        class IdleThenCallback(FakeBrowser):
+            def __call__(self, url: str) -> bool:
+                port = int(
+                    urllib.parse.urlsplit(
+                        urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["redirect_uri"][0]
+                    ).port
+                )
+                idle.append(socket.create_connection(("127.0.0.1", port), timeout=5))
+                return super().__call__(url)
+
+        browser = IdleThenCallback(code="synthetic-code")
+        try:
+            creds = self.login(browser, FakeTransport(token_ok()))
+        finally:
+            for sock in idle:
+                sock.close()
+        self.assertEqual(creds["refresh_token"], "synthetic-refresh")
 
     def test_times_out_when_nobody_signs_in(self) -> None:
         ticks = iter(range(0, 1000, 10))

@@ -59,3 +59,13 @@ class EnvFileTests(TempDirTestCase):
             env_file_values("confluence", env)
         with self.assertRaises(ConfigError):
             read_env_file(self.base / "missing.env")
+
+    def test_quoted_values_with_trailing_comments_import_cleanly(self) -> None:
+        path = self.write(
+            "JIRA_BASE_URL='https://jira.example.org' # site\n"
+            'JIRA_API_TOKEN="tok#en" # mine\n'
+            "JIRA_EMAIL=u@example.org # me\n"
+        )
+        values = env_file_values("jira", read_env_file(path))
+        self.assertEqual(values["base_url"], "https://jira.example.org")
+        self.assertEqual((values["token"], values["email"]), ("tok#en", "u@example.org"))
