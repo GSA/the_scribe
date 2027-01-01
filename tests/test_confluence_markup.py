@@ -41,6 +41,13 @@ class MarkdownTests(unittest.TestCase):
 
 
 class StorageTests(unittest.TestCase):
+    def test_nested_emphasis_is_well_formed_and_accepted(self) -> None:
+        for source in ("**bold *italic***", "***both***", "__bold _italic___", "*a **b***"):
+            with self.subTest(source=source):
+                storage = prepare_body(source, "markdown")
+                self.assertIn("<strong>", storage)
+                self.assertIn("<em>", storage)
+
     def test_accepts_confluence_macros_and_html_entities(self) -> None:
         body = (
             "<p>a&nbsp;b</p>"

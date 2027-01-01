@@ -20,7 +20,11 @@ _BULLET = re.compile(r"(\s*)[-*+]\s+(.*)")
 _NUMBER = re.compile(r"(\s*)\d+[.)]\s+(.*)")
 _TABLE_SEP = re.compile(r"\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$")
 _LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
-_BOLD = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
+# Bold may wrap balanced single-mark italics (`**a *b***`); the plain forms are the fallback.
+_BOLD = re.compile(
+    r"\*\*(?!\*\*)([^*]*(?:\*[^*\n]+\*[^*]*)*)\*\*|__(?!__)([^_]*(?:_[^_\n]+_[^_]*)*)__"
+    r"|\*\*(.+?)\*\*|__(.+?)__"
+)
 _ITALIC = re.compile(r"(?<![\w*])\*([^*\n]+?)\*(?![\w*])|(?<![\w_])_([^_\n]+?)_(?![\w_])")
 _SAFE_URL = re.compile(r"(?:https?://|mailto:|/|#)", re.IGNORECASE)
 _NAMED_ENTITY = re.compile(r"&(?!(?:amp|lt|gt|quot|apos);)[A-Za-z][A-Za-z0-9]*;")
@@ -32,7 +36,7 @@ def _escape(text: str) -> str:
 
 
 def _emphasis(escaped: str) -> str:
-    escaped = _BOLD.sub(lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", escaped)
+    escaped = _BOLD.sub(lambda m: f"<strong>{next(g for g in m.groups() if g)}</strong>", escaped)
     return _ITALIC.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", escaped)
 
 
