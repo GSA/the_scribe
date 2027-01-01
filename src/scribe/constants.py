@@ -98,6 +98,8 @@ METADATA_FORBIDDEN_WORDS = frozenset(
         "credential",
         "credentials",
         "apikey",
+        "accesskey",
+        "privatekey",
         "cookie",
         "bearer",
     }

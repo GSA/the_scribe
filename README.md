@@ -8,8 +8,8 @@ separate program so that read-only collection can never mutate anything.
 
 ## Status
 
-This release is the foundation: profiles and allowlists, the shared dry-run/apply gate, and the `scribe.action/v1`
-audit ledger. Writer connectors (Jira, Confluence, email, Gmail cleanup) build on it and ship separately.
+The foundation is profiles and allowlists, the shared dry-run/apply gate, and the `scribe.action/v1`
+audit ledger. The Jira, Confluence, email and Gmail cleanup writers build on it; see Connectors below.
 
 ## Install and check
 

@@ -50,6 +50,9 @@ class LedgerTests(TempDirTestCase):
             {"body": "text"},
             {"comment": {"Authorization": "x"}},
             {"api_token": "x"},
+            {"api_key": "x"},
+            {"accessToken": "x"},
+            {"private_key": "x"},
             {"note": "x" * 1000},
             {"nested": {"a": {"b": {"c": {"d": {"e": 1}}}}}},
             {"obj": object()},
@@ -60,6 +63,7 @@ class LedgerTests(TempDirTestCase):
 
     def test_digest_and_size_of_content_are_allowed(self) -> None:
         _record(self.ledger, after={"body_sha256": "ab" * 32, "body_length": 12, "attachment_count": 2})
+        _record(self.ledger, after={"apiKeyHash": "ab" * 32, "access_token_length": 40})
 
     def test_invalid_status_is_refused(self) -> None:
         with self.assertRaises(LedgerError):
