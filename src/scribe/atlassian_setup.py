@@ -55,7 +55,9 @@ def read_env_file(path: Path | str) -> dict[str, str]:
 def env_file_values(connector: str, env: Mapping[str, str], prefix: str | None = None) -> dict[str, str]:
     """Pick `base_url`, `email` and `token` from parsed env values using `<PREFIX>_BASE_URL` style names."""
     name = (prefix or AUTH_ENV_DEFAULT_PREFIX[connector]).rstrip("_")
-    found = {field: env[f"{name}_{suffix}"] for field, suffix in AUTH_ENV_SUFFIXES.items() if env.get(f"{name}_{suffix}")}
+    found = {
+        field: env[f"{name}_{suffix}"] for field, suffix in AUTH_ENV_SUFFIXES.items() if env.get(f"{name}_{suffix}")
+    }
     if not found:
         wanted = ", ".join(f"{name}_{suffix}" for suffix in AUTH_ENV_SUFFIXES.values())
         raise ConfigError(f"Env file has none of: {wanted}")

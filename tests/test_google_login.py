@@ -58,7 +58,9 @@ def token_ok(**over):
 class GoogleLoginTests(TempDirTestCase):
     def login(self, browser, transport, scopes=(MODIFY,), **kw):
         try:
-            return google_login("synthetic-client.apps.example.org", "synthetic-secret", scopes, transport, browser, **kw)
+            return google_login(
+                "synthetic-client.apps.example.org", "synthetic-secret", scopes, transport, browser, **kw
+            )
         finally:
             browser.join()
 
@@ -87,9 +89,7 @@ class GoogleLoginTests(TempDirTestCase):
         self.assertEqual(caught.exception.reason, "invalid_grant")
 
     def test_scopes_narrowed_by_google_are_recorded_as_granted(self) -> None:
-        creds = self.login(
-            FakeBrowser(code="c"), FakeTransport(token_ok(scope=COMPOSE)), scopes=(MODIFY, COMPOSE)
-        )
+        creds = self.login(FakeBrowser(code="c"), FakeTransport(token_ok(scope=COMPOSE)), scopes=(MODIFY, COMPOSE))
         self.assertEqual(creds["scopes"], [COMPOSE])
         with self.assertRaises(ConfigError):
             self.login(FakeBrowser(code="c"), FakeTransport(token_ok(scope=READONLY)))

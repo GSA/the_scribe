@@ -105,18 +105,22 @@ def google_login(
         raise ConfigError(f"Cannot listen on {_LOOPBACK_HOST}:{port}: {exc.strerror or type(exc).__name__}") from exc
     server.expected_state = state
     redirect_uri = f"http://{_LOOPBACK_HOST}:{server.server_address[1]}/"
-    url = GOOGLE_AUTH_URI + "?" + urllib.parse.urlencode(
-        {
-            "client_id": client_id,
-            "redirect_uri": redirect_uri,
-            "response_type": "code",
-            "scope": " ".join(wanted),
-            "state": state,
-            "code_challenge": challenge,
-            "code_challenge_method": "S256",
-            "access_type": "offline",
-            "prompt": "consent",
-        }
+    url = (
+        GOOGLE_AUTH_URI
+        + "?"
+        + urllib.parse.urlencode(
+            {
+                "client_id": client_id,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": " ".join(wanted),
+                "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "access_type": "offline",
+                "prompt": "consent",
+            }
+        )
     )
     try:
         open_browser(url)
