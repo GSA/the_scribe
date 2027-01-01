@@ -167,7 +167,10 @@ class JiraClient:
 
     def download_attachment(self, attachment_id: str, max_bytes: int) -> bytes:
         """Fetch an attachment's bytes. Redirects are not followed, so a gateway that redirects raises HTTPError."""
-        return self._request("GET", f"/attachment/content/{quote(attachment_id, safe='')}", raw_limit=max_bytes)
+        # Jira Cloud answers with a redirect unless asked not to; redirects are never followed here.
+        query = {"redirect": "false"} if self._credentials.deployment == JIRA_DEPLOYMENT_CLOUD else None
+        path = f"/attachment/content/{quote(attachment_id, safe='')}"
+        return self._request("GET", path, query=query, raw_limit=max_bytes)
 
     def add_attachment(self, key: str, filename: str, data: bytes) -> list[dict[str, Any]]:
         boundary = "scribe-" + secrets.token_hex(16)

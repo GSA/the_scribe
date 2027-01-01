@@ -128,6 +128,12 @@ class ClientTests(TempDirTestCase):
                 JiraClient(creds).search_issue_keys("project = DEMO", 1)
             self.assertTrue(_Handler.seen[0]["path"].startswith(f"/gw/rest/api/2{path}"), _Handler.seen[0]["path"])
 
+    def test_cloud_attachment_download_asks_for_bytes_not_a_redirect(self) -> None:
+        port = self.server.server_address[1]
+        creds = parse_jira_credentials(_payload(base_url=f"http://127.0.0.1:{port}/gw", deployment="cloud"))
+        JiraClient(creds).download_attachment("9", 1000)
+        self.assertEqual(_Handler.seen[0]["path"], "/gw/rest/api/2/attachment/content/9?redirect=false")
+
     def test_bad_deployment_is_rejected(self) -> None:
         with self.assertRaises(ConfigError):
             parse_jira_credentials(_payload(deployment="mainframe"))
