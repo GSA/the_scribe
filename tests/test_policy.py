@@ -51,6 +51,47 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(PolicyRefusal):
             self.empty.check_email_recipients(["a@example.org"])
 
+    def test_wildcard_allows_any_valid_target(self) -> None:
+        wild = Policy(
+            parse_profiles(
+                profiles_payload(
+                    w={
+                        "jira": {"allow_projects": ["*"]},
+                        "confluence": {"allow_spaces": ["*"]},
+                        "email": {"allow_recipient_domains": ["*"]},
+                        "gmail": {"protected_labels": ["Keep-Forever"]},
+                    }
+                )
+            ).select("w")
+        )
+        self.assertEqual(wild.check_jira_target("ANY-5"), "ANY")
+        self.assertEqual(wild.check_confluence_space("~person"), "~person")
+        self.assertEqual(wild.check_email_recipients(["a@Other.example"]), ["a@other.example"])
+        with self.assertRaises(PolicyRefusal):
+            wild.check_gmail_labels(["keep-forever"])
+
+    def test_wildcard_still_refuses_malformed_targets(self) -> None:
+        wild = Policy(
+            parse_profiles(
+                profiles_payload(
+                    w={
+                        "jira": {"allow_projects": ["*"]},
+                        "confluence": {"allow_spaces": ["*"]},
+                        "email": {"allow_recipient_domains": ["*"]},
+                    }
+                )
+            ).select("w")
+        )
+        for bad in ("demo-1", "DEMO-", "DEMO-1/../X-1", "", "*"):
+            with self.subTest(jira=bad), self.assertRaises(PolicyRefusal):
+                wild.check_jira_target(bad)
+        for bad in ("", "../x", "a b", "*"):
+            with self.subTest(space=bad), self.assertRaises(PolicyRefusal):
+                wild.check_confluence_space(bad)
+        for bad in (["Name <a@example.org>"], ["example.org"], ["a@-bad-.example"], ["a@nodot"], ["a@*"], []):
+            with self.subTest(email=bad), self.assertRaises(PolicyRefusal):
+                wild.check_email_recipients(bad)
+
     def test_protected_gmail_labels_are_case_insensitive(self) -> None:
         self.policy.check_gmail_labels(["Receipts"])
         with self.assertRaises(PolicyRefusal):

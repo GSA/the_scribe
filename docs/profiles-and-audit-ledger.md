@@ -21,7 +21,12 @@ An owner-only (`0600`) JSON file, by default `$SCRIBE_CONFIG_DIR/profiles.local.
 }
 ```
 
-- Entries are exact. Wildcards, addresses in the domain list, and unknown sections or keys are rejected.
+- Entries are exact. Partial wildcards (`DEM*`, `*.example.org`), addresses in the domain list, and unknown sections
+  or keys are rejected.
+- The single entry `"*"` is accepted in `jira.allow_projects`, `confluence.allow_spaces` and
+  `email.allow_recipient_domains`. It allows any *valid* target of that kind (malformed keys, addresses and domains
+  are still refused). It does not apply to `gmail.protected_labels`. Use it only in a profile whose owner accepts
+  writing anywhere; dry-run by default, the ledger, protected labels and the CUI send refusal are unchanged.
 - A missing list is empty, and an empty allowlist refuses every target.
 - Jira targets are issue keys (`DEMO-12`) or project keys; the project must be listed.
 - Email recipients must be bare addresses whose domain exactly matches an entry (subdomains do not match).

@@ -35,7 +35,9 @@ class ProfileLoadingTests(TempDirTestCase):
 
     def test_wildcards_and_unknown_keys_are_rejected(self) -> None:
         for bad in (
-            {"jira": {"allow_projects": ["*"]}},
+            {"jira": {"allow_projects": ["DEM*"]}},
+            {"confluence": {"allow_spaces": ["D*"]}},
+            {"gmail": {"protected_labels": ["*"]}},
             {"email": {"allow_recipient_domains": ["*.example.org"]}},
             {"email": {"allow_recipient_domains": ["user@example.org"]}},
             {"jira": {"allow_projects": "DEMO"}},
@@ -44,6 +46,20 @@ class ProfileLoadingTests(TempDirTestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(ConfigError):
                 parse_profiles(profiles_payload(p=bad))
+
+    def test_explicit_wildcard_is_accepted_for_scope_lists(self) -> None:
+        profile = parse_profiles(
+            profiles_payload(
+                p={
+                    "jira": {"allow_projects": ["*"]},
+                    "confluence": {"allow_spaces": ["*"]},
+                    "email": {"allow_recipient_domains": ["*"]},
+                }
+            )
+        ).select("p")
+        self.assertEqual(profile.jira_allow_projects, frozenset({"*"}))
+        self.assertEqual(profile.confluence_allow_spaces, frozenset({"*"}))
+        self.assertEqual(profile.email_allow_recipient_domains, frozenset({"*"}))
 
     def test_schema_and_default_profile_are_checked(self) -> None:
         with self.assertRaises(ConfigError):

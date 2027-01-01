@@ -5,6 +5,8 @@ APP_SLUG = "scribe"
 APP_VERSION = "0.1.0"
 
 PROFILES_SCHEMA = "scribe.profiles/v1"
+# Explicit profile allowlist entry that permits any valid target of that kind.
+ALLOWLIST_WILDCARD = "*"
 ACTION_SCHEMA = "scribe.action/v1"
 PLAN_SCHEMA = "scribe.plan/v1"
 
