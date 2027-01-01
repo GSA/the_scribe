@@ -26,7 +26,7 @@ LABEL_MAX = 225
 _SECTIONS: dict[str, dict[str, str]] = {
     "jira": {"allow_projects": "jira_project"},
     "confluence": {"allow_spaces": "confluence_space"},
-    "email": {"allow_recipient_domains": "domain"},
+    "email": {"allow_recipient_domains": "domain", "allow_cui_recipient_domains": "cui_domain"},
     "gmail": {"protected_labels": "label"},
 }
 
@@ -34,7 +34,7 @@ _SECTIONS: dict[str, dict[str, str]] = {
 def _normalize(kind: str, value: Any, where: str) -> str:
     if not isinstance(value, str) or not value or value != value.strip():
         raise ConfigError(f"{where}: entries must be non-empty strings without surrounding whitespace")
-    if value == ALLOWLIST_WILDCARD and kind != "label":
+    if value == ALLOWLIST_WILDCARD and kind not in ("label", "cui_domain"):
         return value
     if kind == "jira_project":
         if not JIRA_PROJECT_RE.fullmatch(value):
@@ -44,6 +44,11 @@ def _normalize(kind: str, value: Any, where: str) -> str:
         if not CONFLUENCE_SPACE_RE.fullmatch(value):
             raise ConfigError(f"{where}: {value!r} is not an exact Confluence space key (or '*')")
         return value
+    if kind == "cui_domain":  # exact domains only; deliberately separate from "domain" so no wildcard can apply
+        lowered = value.lower()
+        if not DOMAIN_RE.fullmatch(lowered):
+            raise ConfigError(f"{where}: {value!r} is not an exact domain (no wildcards, no addresses)")
+        return lowered
     if kind == "domain":
         lowered = value.lower()
         if not DOMAIN_RE.fullmatch(lowered):
@@ -68,6 +73,7 @@ class Profile:
     jira_allow_projects: frozenset[str] = frozenset()
     confluence_allow_spaces: frozenset[str] = frozenset()
     email_allow_recipient_domains: frozenset[str] = frozenset()
+    email_allow_cui_recipient_domains: frozenset[str] = frozenset()
     gmail_protected_labels: frozenset[str] = frozenset()
 
 

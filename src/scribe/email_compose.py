@@ -17,6 +17,8 @@ from scribe.errors import GateError
 _MARKINGS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("cui", re.compile(r"\bcui\b")),
     ("controlled-unclassified-information", re.compile(r"\bcontrolled\s+unclassified\s+information\b")),
+    # Banner lines such as `CONTROLLED//SP-PRVCY`, or a line holding only the word; never the word in a sentence.
+    ("controlled", re.compile(r"\bcontrolled\s*//|\(controlled\)|^[\s(\[]*controlled[\s)\]]*$", re.MULTILINE)),
     ("fouo", re.compile(r"\bfouo\b|\bfor\s+official\s+use\s+only\b")),
     ("sbu", re.compile(r"\bsbu\b|\bsensitive\s+but\s+unclassified\b")),
 )

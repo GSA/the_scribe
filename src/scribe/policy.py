@@ -57,6 +57,16 @@ class Policy:
             raise PolicyRefusal("No recipients given")
         return cleaned
 
+    def allows_cui_to(self, recipients: Iterable[str]) -> bool:
+        """True only when every recipient is at a domain listed in `email.allow_cui_recipient_domains` (exact match)."""
+        domains = self.profile.email_allow_cui_recipient_domains
+        seen = list(recipients)
+        for recipient in seen:
+            match = _ADDRESS_RE.fullmatch(recipient) if isinstance(recipient, str) else None
+            if not match or match.group(2).lower() not in domains:
+                return False
+        return bool(seen)
+
     def check_gmail_labels(self, labels: Iterable[str]) -> list[str]:
         """Refuse any action that touches a protected label."""
         seen = list(labels)
