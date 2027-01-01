@@ -55,6 +55,7 @@ class ActionResult:
     status: str
     reason: str | None = None
     action_id: str | None = None
+    outcome: dict[str, Any] | None = None  # audited `after` metadata of an applied action (new IDs, deduplicated)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -65,6 +66,7 @@ class ActionResult:
             "preview": self.action.preview,
             "reason": self.reason,
             "action_id": self.action_id,
+            "outcome": self.outcome,
         }
 
 
@@ -91,6 +93,14 @@ class GateReport:
             "counts": dict(Counter(result.status for result in self.actions)),
             "actions": [result.to_dict() for result in self.actions],
         }
+
+
+def _http_status(exc: BaseException) -> int | None:
+    """The upstream HTTP status carried by a connector error, if any. Never the message or response body."""
+    status = getattr(exc, "status", None)
+    if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599:
+        return status
+    return None
 
 
 def _validate_plan(actions: Sequence[PlannedAction], actor: str) -> None:
@@ -155,13 +165,19 @@ def run_gate(
             outcome = executor(action)
         except Exception as exc:  # the type is audited; the message may carry upstream content and is dropped
             record = ledger.append(**common, status=STATUS_FAILED, error={"type": type(exc).__name__})
-            report.actions.append(ActionResult(action, STATUS_FAILED, type(exc).__name__, record["action_id"]))
+            reason = type(exc).__name__
+            http_status = _http_status(exc)
+            if http_status is not None:
+                reason = f"{reason} (HTTP {http_status})"  # shown in the output only; the ledger schema is unchanged
+            report.actions.append(ActionResult(action, STATUS_FAILED, reason, record["action_id"]))
             halted = True
             continue
+        shown = outcome.after
         try:
             record = ledger.append(**common, status=STATUS_APPLIED, after=outcome.after, undo=outcome.undo)
         except LedgerError:
+            shown = None
             # The mutation already happened: never leave it unaudited because its metadata was unacceptable.
             record = ledger.append(**common, status=STATUS_APPLIED, error={"type": "UnrecordedOutcomeMetadata"})
-        report.actions.append(ActionResult(action, STATUS_APPLIED, None, record["action_id"]))
+        report.actions.append(ActionResult(action, STATUS_APPLIED, None, record["action_id"], shown))
     return report

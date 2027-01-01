@@ -42,5 +42,6 @@ symlink refusal, public-repository hygiene), not code or configuration.
 Connectors: [Jira writer](../jira-writer.md).
 See [profiles, gate and ledger](../profiles-and-audit-ledger.md) for formats.
 
+- [`--apply` output](../apply-output.md): outcome IDs and failure status in reports.
 - [Confluence writer](../confluence-writer.md): `src/scribe/confluence/`.
 - [Gmail cleanup engine](../gmail-cleanup.md): `src/scribe/gmail_cleanup/`.
