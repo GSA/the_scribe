@@ -29,6 +29,7 @@ from scribe.errors import LedgerError
 from scribe.private_fs import check_private_regular, ensure_private_dir
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
+_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _ID_FIELD_MAX = 512
 
 
@@ -54,8 +55,9 @@ def validate_metadata(value: Any, where: str = "metadata", *, _depth: int = 0) -
         for key, item in value.items():
             if not isinstance(key, str):
                 raise LedgerError(f"{where} has a non-string key")
-            words = _WORD_RE.findall(key.lower())
-            if METADATA_FORBIDDEN_WORDS.intersection(words) and not (words and words[-1] in METADATA_DERIVED_SUFFIXES):
+            words = _WORD_RE.findall(_CAMEL_RE.sub("_", key).lower())
+            candidates = {*words, *(a + b for a, b in zip(words, words[1:], strict=False))}  # `api_key` -> `apikey`
+            if METADATA_FORBIDDEN_WORDS & candidates and not (words and words[-1] in METADATA_DERIVED_SUFFIXES):
                 raise LedgerError(f"{where} key {key!r} looks like content or a secret; record a digest or size")
             validate_metadata(item, f"{where}.{key}", _depth=_depth + 1)
         return
