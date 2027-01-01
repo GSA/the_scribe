@@ -1,6 +1,7 @@
 """Profile schema (`scribe.profiles/v1`): explicit per-connector scope allowlists, owner-only on disk.
 
 Every allowlist defaults to empty, which refuses everything: scope is opt-in, never inferred.
+An explicit `"*"` entry (Jira projects, Confluence spaces, recipient domains) allows any valid target of that kind.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from scribe.constants import PROFILES_SCHEMA
+from scribe.constants import ALLOWLIST_WILDCARD, PROFILES_SCHEMA
 from scribe.errors import ConfigError
 from scribe.private_fs import read_private_text
 
@@ -33,18 +34,20 @@ _SECTIONS: dict[str, dict[str, str]] = {
 def _normalize(kind: str, value: Any, where: str) -> str:
     if not isinstance(value, str) or not value or value != value.strip():
         raise ConfigError(f"{where}: entries must be non-empty strings without surrounding whitespace")
+    if value == ALLOWLIST_WILDCARD and kind != "label":
+        return value
     if kind == "jira_project":
         if not JIRA_PROJECT_RE.fullmatch(value):
-            raise ConfigError(f"{where}: {value!r} is not an exact Jira project key (no wildcards)")
+            raise ConfigError(f"{where}: {value!r} is not an exact Jira project key (or '*')")
         return value
     if kind == "confluence_space":
         if not CONFLUENCE_SPACE_RE.fullmatch(value):
-            raise ConfigError(f"{where}: {value!r} is not an exact Confluence space key (no wildcards)")
+            raise ConfigError(f"{where}: {value!r} is not an exact Confluence space key (or '*')")
         return value
     if kind == "domain":
         lowered = value.lower()
         if not DOMAIN_RE.fullmatch(lowered):
-            raise ConfigError(f"{where}: {value!r} is not an exact domain (no wildcards, no addresses)")
+            raise ConfigError(f"{where}: {value!r} is not an exact domain (or '*'; no addresses)")
         return lowered
     if len(value) > LABEL_MAX or "*" in value or any(ch in value for ch in "\r\n\t"):
         raise ConfigError(f"{where}: {value!r} is not a usable Gmail label name")

@@ -149,6 +149,17 @@ class EmailCommandTests(TempDirTestCase):
         self.assertEqual(self.transport.requests, [])
         self.assertEqual(self.ledger(), [])
 
+    def test_cui_marked_send_to_outside_domain_is_refused_under_wildcard(self) -> None:
+        self.profiles = self.write_profiles(
+            {"schema": "scribe.profiles/v1", "profiles": {"synthetic": {"email": {"allow_recipient_domains": ["*"]}}}}
+        )
+        code, _, _ = self.invoke("send", *self.args(to="a@outside.example"))
+        self.assertEqual(code, 0)
+        code, report, _ = self.invoke("send", *self.args("--apply", to="a@outside.example", subject="CUI weekly"))
+        self.assertEqual(code, 3)
+        self.assertIn("CUI", report["actions"][0]["reason"])
+        self.assertEqual(self.transport.requests, [])
+
     def test_failed_send_is_audited_by_type_and_not_retried(self) -> None:
         self.creds.write_text(self.creds.read_text().replace(COMPOSE, "https://www.googleapis.com/auth/gmail.send"))
         self.transport.queue = [token_response(), json_response(503, {"error": {"message": "synthetic upstream text"}})]

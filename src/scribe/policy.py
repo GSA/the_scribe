@@ -5,12 +5,16 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from scribe.constants import CONFLUENCE_CONNECTOR, EMAIL_CONNECTOR, GMAIL_CONNECTOR, JIRA_CONNECTOR
+from scribe.constants import ALLOWLIST_WILDCARD, CONFLUENCE_CONNECTOR, EMAIL_CONNECTOR, GMAIL_CONNECTOR, JIRA_CONNECTOR
 from scribe.errors import PolicyRefusal
-from scribe.profiles import Profile
+from scribe.profiles import CONFLUENCE_SPACE_RE, DOMAIN_RE, Profile
 
 _JIRA_TARGET_RE = re.compile(r"([A-Z][A-Z0-9_]*)(?:-[0-9]+)?")
 _ADDRESS_RE = re.compile(r"([A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+)@([A-Za-z0-9.-]+)")
+
+
+def _allows(allowlist: frozenset[str], value: str) -> bool:
+    return value in allowlist or ALLOWLIST_WILDCARD in allowlist
 
 
 class Policy:
@@ -25,12 +29,14 @@ class Policy:
         if not match:
             raise PolicyRefusal(f"Not a Jira issue or project key: {target!r}")
         project = match.group(1)
-        if project not in self.profile.jira_allow_projects:
+        if not _allows(self.profile.jira_allow_projects, project):
             raise PolicyRefusal(f"Jira project {project!r} is not allowlisted in profile {self.profile.name!r}")
         return project
 
     def check_confluence_space(self, space: str) -> str:
-        if space not in self.profile.confluence_allow_spaces:
+        if not isinstance(space, str) or not CONFLUENCE_SPACE_RE.fullmatch(space):
+            raise PolicyRefusal(f"Not a Confluence space key: {space!r}")
+        if not _allows(self.profile.confluence_allow_spaces, space):
             raise PolicyRefusal(f"Confluence space {space!r} is not allowlisted in profile {self.profile.name!r}")
         return space
 
@@ -42,7 +48,9 @@ class Policy:
             if not match:
                 raise PolicyRefusal(f"Not a bare email address: {recipient!r}")
             domain = match.group(2).lower()
-            if domain not in self.profile.email_allow_recipient_domains:
+            if not DOMAIN_RE.fullmatch(domain):
+                raise PolicyRefusal(f"Not a valid recipient domain: {domain!r}")
+            if not _allows(self.profile.email_allow_recipient_domains, domain):
                 raise PolicyRefusal(f"Recipient domain {domain!r} is not allowlisted in profile {self.profile.name!r}")
             cleaned.append(f"{match.group(1)}@{domain}")
         if not cleaned:
