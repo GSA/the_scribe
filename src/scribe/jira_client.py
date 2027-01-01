@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from scribe.constants import JIRA_HTTP_TIMEOUT_SECONDS, JIRA_RESPONSE_MAX_BYTES
+from scribe.constants import JIRA_DEPLOYMENT_CLOUD, JIRA_HTTP_TIMEOUT_SECONDS, JIRA_RESPONSE_MAX_BYTES
 from scribe.errors import ScribeError
 from scribe.jira_credentials import JiraCredentials
 
@@ -122,7 +122,10 @@ class JiraClient:
         return result
 
     def search_issue_keys(self, jql: str, limit: int) -> list[str]:
-        result = self._request("GET", "/search", query={"jql": jql, "fields": "key", "maxResults": limit})
+        # Jira Cloud removed GET /search (CHANGE-2046); its replacement is /search/jql. Server and Data Center only
+        # have /search.
+        path = "/search/jql" if self._credentials.deployment == JIRA_DEPLOYMENT_CLOUD else "/search"
+        result = self._request("GET", path, query={"jql": jql, "fields": "key", "maxResults": limit})
         issues = result.get("issues") if isinstance(result, dict) else None
         if not isinstance(issues, list):
             raise JiraResponseError("Unexpected search response")

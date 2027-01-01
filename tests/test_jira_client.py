@@ -119,6 +119,19 @@ class ClientTests(TempDirTestCase):
         self.assertIn(b'filename="a.txt"', seen["body"])
         self.assertIn(b"payload", seen["body"])
 
+    def test_search_uses_the_endpoint_for_the_deployment(self) -> None:
+        port = self.server.server_address[1]
+        for deployment, path in (("server", "/search?"), ("cloud", "/search/jql?")):
+            creds = parse_jira_credentials(_payload(base_url=f"http://127.0.0.1:{port}/gw", deployment=deployment))
+            _Handler.seen = []
+            with self.assertRaises(JiraResponseError):  # the fake replies without an issues list
+                JiraClient(creds).search_issue_keys("project = DEMO", 1)
+            self.assertTrue(_Handler.seen[0]["path"].startswith(f"/gw/rest/api/2{path}"), _Handler.seen[0]["path"])
+
+    def test_bad_deployment_is_rejected(self) -> None:
+        with self.assertRaises(ConfigError):
+            parse_jira_credentials(_payload(deployment="mainframe"))
+
     def test_download_attachment_returns_raw_bytes_capped(self) -> None:
         self.assertEqual(self.client.download_attachment("9", 1000), b'{"id": "7", "key": "DEMO-7"}')
         self.assertEqual(_Handler.seen[0]["path"], "/gw/rest/api/2/attachment/content/9")

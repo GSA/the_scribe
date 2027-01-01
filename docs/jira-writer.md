@@ -32,6 +32,11 @@ Write credentials live in their own `0600` file, never the Collector's: `$SCRIBE
 }
 ```
 
+`deployment` is optional: `server` (default; Jira Server or Data Center) or `cloud`. It picks the issue search used by
+`create --idempotency-key`: `GET /search` for `server`, `GET /search/jql` for `cloud`, because Jira Cloud is removing
+`/search` ([CHANGE-2046](https://developer.atlassian.com/changelog/#CHANGE-2046)). Set `api_prefix` to the version your
+gateway exposes; Atlassian documents `/rest/api/3/search/jql` for Cloud.
+
 `auth.type` is `bearer` (`token`) or `basic` (`username`, `password`). `base_url` must be `https` (plain `http` only
 for loopback tests) and has no userinfo. Redirects are never followed and requests are never retried.
 
@@ -47,11 +52,12 @@ for loopback tests) and has no userinfo. Redirects are never followed and reques
 
 - `--to` accepts a transition id, a transition name or the target status name; an ambiguous name fails (use the id).
 - `update` and `create` take extra (custom) fields as a JSON object in `--fields-file`; `project`, `issuetype`,
-  `summary`, `description` and `labels` have their own options and are refused there, so a file cannot move an issue
-  out of scope.
+  `summary`, `description` and `labels` have their own options and are refused there, so neither a file nor a caller of the
+  planners can move an issue out of scope.
 - Text options take inline text or `--body-file`/`--description-file` (`-` reads stdin).
 - Attachments must be regular, non-symlink files up to 50 MB with a plain file name. The dry run shows the name,
-  size and SHA-256; apply refuses if the file changed since the preview.
+  size and SHA-256. The digest is checked again when the same process applies the preview; a separate `--apply` run
+  is a fresh plan and uploads whatever the file holds then.
 
 ## Previews and the ledger
 
@@ -65,8 +71,9 @@ never enters the ledger. A failed call is recorded by exception type only.
   even when the text changed. `--allow-duplicate` disables the check, also when a key is given (the line is still added).
 - **Create** with `--idempotency-key K` adds a `scribe-idem-<digest>` label and, before creating, searches the project
   for it; a hit returns the existing issue key. Without a key a retry creates another issue.
-- **Transition** to a status the issue already has is a no-op, even when the workflow still offers the transition. **Attach** skips a file whose name and size already
-  exist on the issue. **Update** is naturally repeatable.
+- **Transition** to a status the issue already has is a no-op, even when the workflow still offers the transition. **Attach** skips a file only when an attachment with the same name and size
+  has byte-identical content (downloaded and compared by SHA-256); the ledger `after` then carries `skipped: true` and
+  `skip_reason`. Different or unreadable content is uploaded. **Update** is naturally repeatable.
 
 The checks read from Jira and are best effort: two concurrent runs with the same key can still both post.
 
